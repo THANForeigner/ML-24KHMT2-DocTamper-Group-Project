@@ -1,0 +1,54 @@
+# Python and local environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Credentials and machine-specific files
+.env
+.env.*
+!.env.example
+kaggle.json
+.DS_Store
+.idea/
+.vscode/
+
+# Large inputs and model artifacts
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.mdb
+*.zip
+*.tar
+*.tar.gz
+*.7z
+/data/*
+!/data/README.md
+!/data/*manifest.csv
+/checkpoints/*
+!/checkpoints/README.md
+
+# Downloaded upstream source and generated bulk outputs
+/external/
+/results/**/predictions/
+/results/**/logs/
+/results/**/tensorboard/
+
+# Website dependencies and build output
+node_modules/
+dist/
+.next/
+
+# LaTeX intermediate files (keep final PDFs)
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+/report/*.log
+/report/*.out
+/report/*.toc
