@@ -560,6 +560,11 @@ input:focus-visible,
   min-width: 0;
 }
 
+.panel-stack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .panel .grid-2 {
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 }
@@ -906,6 +911,11 @@ input:focus-visible,
   font-size: 0.85rem;
 }
 
+.meta-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .meta-item span {
   display: block;
   font-size: 0.75rem;
@@ -1093,6 +1103,7 @@ input:focus-visible,
 .scrollable-region {
   width: 100%;
   min-width: 0;
+  max-width: 100%;
 }
 
 .chart-scroll-wrap {
@@ -1120,7 +1131,8 @@ input:focus-visible,
 .code-scroll-wrap .code-block {
   margin-top: 0;
   overflow-x: visible;
-  min-width: max-content;
+  width: max-content;
+  min-width: 100%;
 }
 
 .scroll-cue {
