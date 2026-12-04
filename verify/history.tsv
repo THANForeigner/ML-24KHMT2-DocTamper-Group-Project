@@ -1,0 +1,35 @@
+ts	id	event	commit	hash	note	result
+2026-12-04T05:22:15Z	inspection-state-machine	add	877bdba	4acabf3f611699ac	Inspection state machine preserves slider bounds [0.10..0.90]/[0.20..0.85], refuses fabricated results when checkpointReady is false, and marks results stale iff any input differs from submittedSignature	unchecked
+2026-12-04T05:22:16Z	inspection-liveness	add	877bdba	4acabf3f611699ac	From any submitting state with a selected file and checkpointReady true, a non-submitting fresh result matching current inputs is eventually reached under strong fairness	unchecked
+2026-12-04T05:22:16Z	tiling-and-validation	add	877bdba	366b7d65a53d17b8	Every image length in [32..4096] is covered pixel-for-pixel by 512x512 tiles within bounds, invalid uploads fail with HTTP 400 before model loading, and missing weights return honest HTTP 503 with zero fake mask	unchecked
+2026-12-04T05:22:16Z	frontend-backend-seam	add	877bdba	c1aa0f6b13308d81	Frontend TS tiling origins, slider bounds, and 400/503 state transitions match backend Python preprocessing and live FastAPI /api/inspect responses	unchecked
+2026-12-04T05:22:16Z	waived-app-frontend-src-app-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-api-ts	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-components-charts-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-components-icons-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-components-scrollablebox-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-components-sidebar-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-main-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-pages-experimentspage-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-pages-inspectpage-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-pages-overviewpage-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-types-ts	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-src-doctamper-init-py	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	inspection-state-machine	run	877bdba	4acabf3f611699ac	exit 0, 2.2 s	holds
+2026-12-04T05:22:18Z	inspection-liveness	run	877bdba	4acabf3f611699ac	exit 0, 2.1 s	holds
+2026-12-04T05:22:20Z	tiling-and-validation	run	877bdba	366b7d65a53d17b8	exit 0, 0.5 s	holds
+2026-12-04T05:22:21Z	frontend-backend-seam	run	877bdba	c1aa0f6b13308d81	exit 0, 0.4 s	holds
+2026-12-04T05:23:02Z	tiling-and-validation	amend	877bdba	366b7d65a53d17b8	was {"property":"Every image length in [32..4096] is covered pixel-for-pixel by 512x512 tiles within bounds, invalid uploads fail with HTTP 400 before model loading, and missing weights return honest HTTP 503 with zero fake mask","covers":"src/doctamper/preprocessing.py,src/doctamper/config.py,src/doctamper/model.py,src/doctamper/inference.py,src/doctamper/experiments.py,app/backend/main.py","command":".venv/bin/python verify/check_preprocessing.py","level":"exhaustive"} evidence: Use repo venv python path fallback so temp-copy mutation runs find project dependencies	unchecked
+2026-12-04T05:23:02Z	inspection-state-machine	run	877bdba	4acabf3f611699ac	exit 0, 2.1 s	holds
+2026-12-04T05:23:04Z	inspection-liveness	run	877bdba	4acabf3f611699ac	exit 0, 2.2 s	holds
+2026-12-04T05:23:06Z	tiling-and-validation	run	877bdba	366b7d65a53d17b8	exit 0, 0.5 s	holds
+2026-12-04T05:23:06Z	frontend-backend-seam	run	877bdba	c1aa0f6b13308d81	exit 0, 0.4 s	holds
+2026-12-04T05:23:49Z	inspection-state-machine	mutate	877bdba	4acabf3f611699ac	killed 48, survived 18, invalid 0. 66 planted. Report in verify/mutation/inspection-state-machine.txt	killed 48 of 66
+2026-12-04T05:24:18Z	inspection-liveness	mutate	877bdba	4acabf3f611699ac	killed 32, survived 8, invalid 0. 40 planted of 66 possible, seed 1. Report in verify/mutation/inspection-liveness.txt	killed 32 of 40
+2026-12-04T05:24:21Z	tiling-and-validation	mutate	877bdba	366b7d65a53d17b8	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/tiling-and-validation.txt	killed 5 of 5
+2026-12-04T05:24:29Z	frontend-backend-seam	mutate	877bdba	c1aa0f6b13308d81	killed 12, survived 28, invalid 0. 40 planted of 66 possible, seed 1. Report in verify/mutation/frontend-backend-seam.txt	killed 12 of 40
+2026-12-04T05:25:05Z	inspection-state-machine	run	877bdba	4acabf3f611699ac	exit 0, 2.1 s	holds
+2026-12-04T05:25:07Z	inspection-liveness	run	877bdba	4acabf3f611699ac	exit 0, 2.2 s	holds
+2026-12-04T05:25:09Z	tiling-and-validation	run	877bdba	366b7d65a53d17b8	exit 0, 0.4 s	holds
+2026-12-04T05:25:10Z	frontend-backend-seam	run	877bdba	c1aa0f6b13308d81	exit 0, 0.4 s	holds
+2026-12-04T05:25:43Z	inspection-state-machine	mutate	877bdba	4acabf3f611699ac	killed 59, survived 7, invalid 0. 66 planted. Report in verify/mutation/inspection-state-machine.txt	killed 59 of 66

@@ -1,0 +1,32 @@
+[
+  {
+    "file": "src/doctamper/preprocessing.py",
+    "find": "if origins[-1] != length - tile_size:",
+    "replace": "if False and origins[-1] != length - tile_size:",
+    "why": "Drop right-edge tail tile in compute_tile_origins so pixels past last stride go uncovered"
+  },
+  {
+    "file": "src/doctamper/preprocessing.py",
+    "find": "if len(raw_bytes) > MAX_FILE_SIZE_BYTES:",
+    "replace": "if len(raw_bytes) > MAX_FILE_SIZE_BYTES * 2:",
+    "why": "Weaken 10 MB upload limit guard"
+  },
+  {
+    "file": "src/doctamper/preprocessing.py",
+    "find": "if width < MIN_DIMENSION or height < MIN_DIMENSION:",
+    "replace": "if width < 1 or height < 1:",
+    "why": "Disable 32px minimum dimension guard"
+  },
+  {
+    "file": "src/doctamper/model.py",
+    "find": "if not status.ready:",
+    "replace": "if False and not status.ready:",
+    "why": "Bypass honest checkpoint readiness guard in load_dtd_model"
+  },
+  {
+    "file": "app/backend/main.py",
+    "find": "except InputValidationError as exc:",
+    "replace": "except KeyError as exc:",
+    "why": "Break HTTP 400 error mapping for invalid uploads"
+  }
+]
