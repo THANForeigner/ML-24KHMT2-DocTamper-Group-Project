@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, runInspection } from "../api";
 import {
+  DtdPipelineGraphic,
+  IconCheck,
+  IconCopy,
+  IconDownload,
+  IconScan,
+  IconUpload,
+  IconZoom,
+} from "../components/Icons";
+import {
   applySelectCheckpoint,
   applySelectFile,
   applySetOverlayAlpha,
@@ -339,11 +348,7 @@ export function InspectPage({
                 aria-label="Chọn tệp ảnh tài liệu để kiểm định"
                 onChange={(e) => handleChooseFile(e.target.files?.[0] ?? null)}
               />
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#11665e" strokeWidth="2" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 8 12 3 7 8" />
-                <line x1="12" y1="3" x2="12" y2="15" />
-              </svg>
+              <IconUpload width={28} height={28} style={{ color: "var(--accent)" }} />
               <strong>{file ? file.name : "Kéo thả hoặc chọn ảnh tài liệu"}</strong>
               <span className="caption">
                 Hỗ trợ JPG/JPEG (ưu tiên giữ nguyên DCT gốc), PNG, WEBP · Tối đa {maxMb} MB ·{" "}
@@ -423,9 +428,20 @@ export function InspectPage({
             type="button"
             className="btn btn-primary btn-full"
             disabled={!canSubmit}
+            title={!file ? "Hãy chọn một ảnh tài liệu ở trên trước khi kiểm định" : undefined}
             onClick={() => void handleRunInspection()}
           >
-            {machine.submitting ? "Đang chạy suy luận DTD..." : "Chạy kiểm định"}
+            {machine.submitting ? (
+              <>
+                <span className="spinner" aria-hidden="true" />
+                <span>Đang chạy suy luận DTD...</span>
+              </>
+            ) : (
+              <>
+                <IconScan width={18} height={18} />
+                <span>{file ? "Chạy kiểm định" : "Chọn ảnh để chạy kiểm định"}</span>
+              </>
+            )}
           </button>
 
           <p className="caption">
@@ -537,7 +553,8 @@ export function InspectPage({
                     onClick={() => setZoomFull((z) => !z)}
                     aria-pressed={zoomFull}
                   >
-                    {zoomFull ? "Thu vừa khung" : "Phóng 100%"}
+                    <IconZoom width={16} height={16} />
+                    <span>{zoomFull ? "Thu vừa khung" : "Phóng 100%"}</span>
                   </button>
                   <button
                     type="button"
@@ -546,14 +563,16 @@ export function InspectPage({
                       downloadBase64Png(result.mask_png_b64, `mask_${result.checkpoint_id}.png`)
                     }
                   >
-                    Tải mặt nạ PNG
+                    <IconDownload width={16} height={16} />
+                    <span>Tải mặt nạ PNG</span>
                   </button>
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
                     onClick={() => downloadJsonReport(result)}
                   >
-                    Tải báo cáo JSON
+                    <IconDownload width={16} height={16} />
+                    <span>Tải báo cáo JSON</span>
                   </button>
                 </div>
               </div>
@@ -645,7 +664,8 @@ export function InspectPage({
                       className="btn btn-secondary btn-sm"
                       onClick={() => void handleCopySetup()}
                     >
-                      {copiedSetup ? "Đã sao chép lệnh" : "Sao chép lệnh cài đặt"}
+                      {copiedSetup ? <IconCheck width={15} height={15} /> : <IconCopy width={15} height={15} />}
+                      <span>{copiedSetup ? "Đã sao chép lệnh" : "Sao chép lệnh cài đặt"}</span>
                     </button>
                   </div>
                   <p style={{ marginTop: "0.4rem" }}>
@@ -677,6 +697,7 @@ export function InspectPage({
                     Hệ thống sẽ trả về ảnh chồng lớp, bản đồ xác suất, mặt nạ nhị phân, độ trễ xử
                     lý và mã nhận diện checkpoint tạo kết quả.
                   </p>
+                  <DtdPipelineGraphic />
                 </div>
               )}
 

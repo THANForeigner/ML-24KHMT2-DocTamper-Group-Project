@@ -22,7 +22,10 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
 
   if (!experiments) {
     return (
-      <div className="panel">
+      <div className="panel panel-stack" aria-busy="true" aria-label="Đang tải dữ liệu thực nghiệm">
+        <div className="skeleton-line" style={{ width: "35%" }} />
+        <div className="skeleton-line" style={{ width: "70%", height: "1.6rem" }} />
+        <div className="skeleton-line" style={{ width: "90%" }} />
         <p className="section-note">Đang tải dữ liệu thực nghiệm từ máy chủ...</p>
       </div>
     );

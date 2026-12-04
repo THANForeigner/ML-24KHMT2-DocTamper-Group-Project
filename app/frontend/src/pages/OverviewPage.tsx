@@ -1,3 +1,4 @@
+import { DtdPipelineGraphic, IconArrowRight } from "../components/Icons";
 import type { ExperimentsData, NavSection, SystemStatus } from "../types";
 
 interface OverviewPageProps {
@@ -74,7 +75,7 @@ export function OverviewPage({
         </div>
 
         <div className="grid-2">
-          <article className="panel panel-stack">
+          <article className="panel panel-stack panel-interactive">
             <span className="card-index">01 — INSPECT</span>
             <h3>Kiểm định tài liệu</h3>
             <p className="section-note">
@@ -88,15 +89,12 @@ export function OverviewPage({
                 onClick={() => onNavigate("inspect")}
               >
                 <span>Mở phòng thí nghiệm kiểm định</span>
-                <svg className="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
-                </svg>
+                <IconArrowRight className="btn-arrow" />
               </button>
             </div>
           </article>
 
-          <article className="panel panel-stack">
+          <article className="panel panel-stack panel-interactive">
             <span className="card-index">02 — COMPARE</span>
             <h3>So sánh thực nghiệm</h3>
             <p className="section-note">
@@ -110,13 +108,24 @@ export function OverviewPage({
                 onClick={() => onNavigate("experiments")}
               >
                 <span>Xem bảng đối chiếu thực nghiệm</span>
-                <svg className="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
-                </svg>
+                <IconArrowRight className="btn-arrow" />
               </button>
             </div>
           </article>
+        </div>
+      </section>
+
+      <section className="section-block">
+        <div className="panel panel-stack">
+          <div>
+            <span className="card-index">KIẾN TRÚC HAI NHÁNH DTD · CVPR 2023</span>
+            <h3>Cách hệ thống kết hợp ảnh RGB và hệ số nén JPEG DCT</h3>
+            <p className="section-note" style={{ marginTop: "0.35rem" }}>
+              Ảnh đầu vào được chia ô 512×512 (bước nhảy 384 px) và đi song song qua Swin
+              Transformer (kênh RGB) cùng nhánh VPH đọc hệ số DCT 8×8 và bảng lượng tử hóa.
+            </p>
+          </div>
+          <DtdPipelineGraphic />
         </div>
       </section>
 
@@ -132,7 +141,7 @@ export function OverviewPage({
 
         <div className="grid-2">
           {checkpoints.map((ckpt, idx) => (
-            <article key={ckpt.id} className="panel panel-stack">
+            <article key={ckpt.id} className="panel panel-stack panel-interactive">
               <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem 0.75rem", alignItems: "center", flexWrap: "wrap" }}>
                 <span className="card-index" style={{ marginBottom: 0 }}>
                   0{idx + 1} / CHECKPOINT
@@ -165,10 +174,7 @@ export function OverviewPage({
                   }}
                 >
                   <span>Chọn để kiểm định</span>
-                  <svg className="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                    <polyline points="12 5 19 12 12 19" />
-                  </svg>
+                  <IconArrowRight className="btn-arrow" />
                 </button>
               </div>
             </article>

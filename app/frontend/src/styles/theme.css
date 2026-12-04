@@ -28,6 +28,11 @@
   --space-3: 1.5rem;
   --space-4: 2rem;
   --space-5: 3rem;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur: 200ms;
+  --dur-fast: 150ms;
+  --shadow-subtle: 0 1px 2px rgba(23, 44, 53, 0.05);
+  --shadow-hover: 0 4px 12px rgba(23, 44, 53, 0.07);
 }
 
 *,
@@ -527,6 +532,13 @@ input:focus-visible,
   padding: var(--space-3);
   min-width: 0;
   max-width: 100%;
+  box-shadow: var(--shadow-subtle);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+.panel-interactive:hover {
+  border-color: #b7c8bf;
+  box-shadow: var(--shadow-hover);
 }
 
 .panel-stack {
@@ -575,7 +587,8 @@ input:focus-visible,
   font-weight: 700;
   color: var(--accent-hover);
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: keep-all;
 }
 
 .metric-card.warn .metric-value {
@@ -602,7 +615,13 @@ input:focus-visible,
   font-weight: 700;
   font-size: 0.94rem;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .btn-full {
@@ -730,13 +749,25 @@ input:focus-visible,
   max-width: 100%;
   min-width: 0;
   min-height: 2.85rem;
-  padding: 0.5rem 0.85rem;
+  padding: 0.5rem 2.25rem 0.5rem 0.85rem;
   border-radius: 0.65rem;
   border: 1px solid #b8c4be;
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23172c35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem 1rem;
+  appearance: none;
+  -webkit-appearance: none;
   color: var(--ink);
   font-weight: 500;
   text-overflow: ellipsis;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+.select-input:hover {
+  border-color: var(--accent);
 }
 
 .range-input {
@@ -744,6 +775,53 @@ input:focus-visible,
   min-height: 2.75rem;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.range-input::-webkit-slider-thumb {
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.range-input:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+
+.pipeline-graphic {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 0.75rem;
+}
+
+.skeleton-line {
+  height: 1rem;
+  border-radius: 0.4rem;
+  background: linear-gradient(90deg, #ecefe9 25%, #e1e8e2 50%, #ecefe9 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.spinner {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #ffffff;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Dropzone */
@@ -1082,6 +1160,14 @@ input:focus-visible,
   border-bottom: 0;
 }
 
+.data-table tbody tr {
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+.data-table tbody tr:hover td {
+  background: #f4f7f4;
+}
+
 .data-table td.num,
 .data-table th.num {
   text-align: right;
@@ -1179,6 +1265,10 @@ input:focus-visible,
 @media (max-width: 1040px) {
   .inspect-layout {
     grid-template-columns: 1fr;
+  }
+
+  .grid-3 {
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
   }
 
   .grid-4 {
