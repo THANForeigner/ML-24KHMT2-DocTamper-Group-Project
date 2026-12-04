@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
@@ -478,6 +478,20 @@ def create_app(
                 if candidate.is_file():
                     return FileResponse(candidate)
             return FileResponse(dist_root / "index.html")
+
+    else:
+
+        @app.get("/", response_class=HTMLResponse)
+        def frontend_not_built() -> HTMLResponse:
+            return HTMLResponse(
+                status_code=503,
+                content=(
+                    "<!doctype html><meta charset='utf-8'><title>Giao diện chưa được build</title>"
+                    "<h1>Giao diện web chưa được build</h1>"
+                    "<p>Chạy <code>cd app/frontend &amp;&amp; npm install &amp;&amp; npm run build</code> "
+                    "rồi khởi động lại máy chủ. API vẫn hoạt động tại <code>/api/status</code>.</p>"
+                ),
+            )
 
     return app
 

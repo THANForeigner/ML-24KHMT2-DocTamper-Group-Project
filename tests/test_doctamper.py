@@ -334,3 +334,16 @@ def test_fastapi_security_hardening_and_sha256_enforcement(tmp_path: Path) -> No
     assert big_resp.status_code == 400
     assert "9000" in big_resp.json()["detail"]
     assert elapsed_ms < 100, f"Expected fast header rejection, took {elapsed_ms:.1f} ms"
+
+
+def test_missing_frontend_build_returns_readable_message(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import app.backend.main as main_mod
+
+    monkeypatch.setattr(main_mod, "FRONTEND_DIST_DIR", tmp_path / "no_dist")
+    client = TestClient(main_mod.create_app(checkpoints_dir=tmp_path, upstream_dir=tmp_path))
+    resp = client.get("/")
+    assert resp.status_code == 503
+    assert "npm run build" in resp.text
+    assert client.get("/api/health").status_code == 200

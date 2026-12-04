@@ -81,6 +81,28 @@ The reproduction and Vietnamese notebooks use different metric aggregation
 protocols. Document them explicitly; do not compare their scores as equivalent.
 See [documentation](docs/README.md) for the planned experiment protocol.
 
+## Model weights and what the web app shows without them
+
+The repository does not contain model weights. Obtain `vph_imagenet.pt`,
+`swin_imagenet.pt`, `dtd_doctamper.pth` and `best_dtd_vn.pth` separately (see
+[checkpoints](checkpoints/README.md)) and place them in `checkpoints/`. Without
+them the inspector never produces a mask: `/api/inspect` returns HTTP 503 with
+the exact list of missing requirements, and the Inspect screen shows that
+checklist. Live results appear only after the weights, the pinned upstream
+`qcf-568/DocTamper` checkout and the ML packages in
+`app/backend/requirements-ml.txt` are installed. The end-to-end stitching and
+rendering path is covered by a test double in `tests/test_doctamper.py`, not by
+real model output.
+
+## License and attribution
+
+This repository does not yet include a `LICENSE` file, and the team has not
+chosen one. Until it does, no reuse rights are granted beyond viewing. The DTD
+model code, the DocTamper dataset and the pretrained weights belong to their
+original authors (see References) and stay under their own terms; this project
+reuses the upstream code at the pinned commit and must not be read as
+relicensing it.
+
 ## Team workflow
 
 - Work on task branches and review changes before merging.
