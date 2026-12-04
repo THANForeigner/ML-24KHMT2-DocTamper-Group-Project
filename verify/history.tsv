@@ -68,3 +68,7 @@ ts	id	event	commit	hash	note	result
 2026-12-04T08:24:16Z	frontend-backend-seam	run	bc97d6f	ca821d30775d0c2e	exit 0, 0.5 s	holds
 2026-12-04T08:24:16Z	tiling-and-validation	sync	bc97d6f	96caf7286d2c0a31	Added readable 503 page when frontend dist is missing (R5 F4)	holds
 2026-12-04T08:24:16Z	frontend-backend-seam	sync	bc97d6f	ca821d30775d0c2e	Seam unchanged after R5 F4 fallback route	holds
+2026-12-04T09:56:43Z	tiling-and-validation	run	1b9fbdd	908a938915229787	exit 0, 1.8 s	holds
+2026-12-04T09:56:45Z	tiling-and-validation	sync	1b9fbdd	908a938915229787	reviewed 1b9fbdd: missing-build 503 catch-all only affects non-API GET routes when frontend dist is absent; tiling/validation/API checks still pass	holds
+2026-12-04T09:56:45Z	frontend-backend-seam	run	1b9fbdd	9d7745f958b55cab	exit 0, 1.3 s	holds
+2026-12-04T09:56:47Z	frontend-backend-seam	sync	1b9fbdd	9d7745f958b55cab	reviewed 1b9fbdd: missing-build 503 catch-all preserves /api/* 404 and /api/health 200; cross-language seam checks still pass	holds
