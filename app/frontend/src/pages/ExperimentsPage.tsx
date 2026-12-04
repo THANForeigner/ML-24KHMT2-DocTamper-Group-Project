@@ -13,10 +13,12 @@ interface ExperimentsPageProps {
 
 type MetricKey = "f1" | "iou" | "recall" | "precision";
 type ReproTab = "table3" | "table5" | "table7";
+type TableDensity = "comfortable" | "compact";
 
 export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
   const [metric, setMetric] = useState<MetricKey>("f1");
   const [reproTab, setReproTab] = useState<ReproTab>("table3");
+  const [density, setDensity] = useState<TableDensity>("comfortable");
 
   if (!experiments) {
     return (
@@ -33,14 +35,34 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
   const telemetry = status?.telemetry;
 
   return (
-    <div>
-      <header className="page-header">
-        <span className="eyebrow">Bảng đối chiếu / 02</span>
-        <h1>Đặt các thực nghiệm cạnh nhau.</h1>
-        <p className="lead">
-          Tổng hợp toàn bộ số liệu thực nghiệm trích trực tiếp từ hai notebook của nhóm trên
-          VN-DocTampered và bộ DocTamperV1 (CVPR 2023).
-        </p>
+    <div className={`fade-in${density === "compact" ? " density-compact" : ""}`}>
+      <header className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
+        <div>
+          <span className="eyebrow">Bảng đối chiếu / 02</span>
+          <h1>Đặt các thực nghiệm cạnh nhau.</h1>
+          <p className="lead">
+            Tổng hợp toàn bộ số liệu thực nghiệm trích trực tiếp từ hai notebook của nhóm trên
+            VN-DocTampered và bộ DocTamperV1 (CVPR 2023).
+          </p>
+        </div>
+        <div className="tab-bar" role="group" aria-label="Mật độ bảng số liệu">
+          <button
+            type="button"
+            className={`tab-btn${density === "comfortable" ? " active" : ""}`}
+            aria-pressed={density === "comfortable"}
+            onClick={() => setDensity("comfortable")}
+          >
+            Thoải mái
+          </button>
+          <button
+            type="button"
+            className={`tab-btn${density === "compact" ? " active" : ""}`}
+            aria-pressed={density === "compact"}
+            onClick={() => setDensity("compact")}
+          >
+            Gọn
+          </button>
+        </div>
       </header>
 
       <div className="callout callout-warn" style={{ marginBottom: "1.5rem" }}>

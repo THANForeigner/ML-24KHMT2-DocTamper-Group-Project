@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ExperimentsData } from "../types";
 
 interface ComparisonBarChartProps {
@@ -6,27 +7,44 @@ interface ComparisonBarChartProps {
 }
 
 export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
+  const [hovered, setHovered] = useState<string | null>(null);
   const width = 680;
   const rowHeight = 56;
   const padLeft = 152;
-  const padRight = 56;
+  const padRight = 62;
   const padTop = 18;
   const padBottom = 34;
   const chartWidth = width - padLeft - padRight;
   const height = padTop + rows.length * rowHeight + padBottom;
   const ticks = [0, 0.25, 0.5, 0.75, 1.0];
 
+  const activeRow = rows.find((r) => r.category === hovered);
+
   return (
-    <div>
-      <div className="chart-legend">
-        <span className="legend-item">
-          <span className="legend-swatch" style={{ background: "#9bb5ae" }} />
-          Pretrained DTD (Zero-shot)
-        </span>
-        <span className="legend-item">
-          <span className="legend-swatch" style={{ background: "#11665e" }} />
-          Fine-tuned DTD (VN)
-        </span>
+    <div className="chart-block">
+      <div className="chart-header-row">
+        <div className="chart-legend" style={{ marginBottom: 0 }}>
+          <span className="legend-item">
+            <span className="legend-swatch" style={{ background: "#9bb5ae" }} />
+            Pretrained DTD (Zero-shot)
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch" style={{ background: "#11665e" }} />
+            Fine-tuned DTD (VN)
+          </span>
+        </div>
+        <div className="chart-readout" aria-live="polite">
+          {activeRow ? (
+            <>
+              <strong>{activeRow.label}:</strong> Pre {activeRow.pretrained[metric].toFixed(4)} → FT{" "}
+              <strong>{activeRow.finetuned[metric].toFixed(4)}</strong> (Δ{" "}
+              {activeRow.finetuned[metric] - activeRow.pretrained[metric] >= 0 ? "+" : ""}
+              {(activeRow.finetuned[metric] - activeRow.pretrained[metric]).toFixed(4)})
+            </>
+          ) : (
+            <span>Di chuột lên từng nhóm để xem độ chênh lệch chi tiết</span>
+          )}
+        </div>
       </div>
       <svg
         className="chart-svg"
@@ -59,9 +77,25 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
           const ftVal = row.finetuned[metric];
           const preW = Math.max(2, preVal * chartWidth);
           const ftW = Math.max(2, ftVal * chartWidth);
+          const isHot = hovered === row.category;
 
           return (
-            <g key={row.category}>
+            <g
+              key={row.category}
+              onMouseEnter={() => setHovered(row.category)}
+              onMouseLeave={() => setHovered(null)}
+              style={{ cursor: "pointer" }}
+            >
+              {isHot && (
+                <rect
+                  x={4}
+                  y={y0 - 6}
+                  width={width - 8}
+                  height={46}
+                  rx="8"
+                  fill="#eef4f1"
+                />
+              )}
               <text
                 x={padLeft - 12}
                 y={y0 + 21}
@@ -84,7 +118,14 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
                 {preVal.toFixed(4)}
               </text>
 
-              <rect x={padLeft} y={y0 + 19} width={ftW} height={15} rx="4" fill="#11665e" />
+              <rect
+                x={padLeft}
+                y={y0 + 19}
+                width={ftW}
+                height={15}
+                rx="4"
+                fill={isHot ? "#0b4e49" : "#11665e"}
+              />
               <text
                 x={padLeft + ftW + 6}
                 y={y0 + 31}
@@ -108,6 +149,7 @@ interface RobustnessLineChartProps {
 }
 
 export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const width = 560;
   const height = 240;
   const pad = { top: 24, right: 32, bottom: 38, left: 48 };
@@ -120,18 +162,32 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
 
   const f1Points = rows.map((r, i) => `${xAt(i)},${yAt(r.f1)}`).join(" ");
   const iouPoints = rows.map((r, i) => `${xAt(i)},${yAt(r.iou)}`).join(" ");
+  const active = hoveredIdx !== null ? rows[hoveredIdx] : null;
 
   return (
-    <div>
-      <div className="chart-legend">
-        <span className="legend-item">
-          <span className="legend-swatch" style={{ background: "#11665e" }} />
-          F1-score
-        </span>
-        <span className="legend-item">
-          <span className="legend-swatch" style={{ background: "#b45b20" }} />
-          IoU
-        </span>
+    <div className="chart-block">
+      <div className="chart-header-row">
+        <div className="chart-legend" style={{ marginBottom: 0 }}>
+          <span className="legend-item">
+            <span className="legend-swatch" style={{ background: "#11665e" }} />
+            F1-score
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch" style={{ background: "#b45b20" }} />
+            IoU
+          </span>
+        </div>
+        <div className="chart-readout" aria-live="polite">
+          {active ? (
+            <>
+              <strong>{active.quality}:</strong> F1 {active.f1.toFixed(4)} · IoU{" "}
+              {active.iou.toFixed(4)} · P {active.precision.toFixed(4)} · R{" "}
+              {active.recall.toFixed(4)}
+            </>
+          ) : (
+            <span>Di chuột lên từng mốc nén</span>
+          )}
+        </div>
       </div>
       <svg
         className="chart-svg"
@@ -160,9 +216,34 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
 
         {rows.map((r, i) => {
           const x = xAt(i);
+          const isHot = hoveredIdx === i;
           return (
-            <g key={r.quality}>
-              <circle cx={x} cy={yAt(r.f1)} r="5.5" fill="#11665e" stroke="#fffefa" strokeWidth="2" />
+            <g
+              key={r.quality}
+              onMouseEnter={() => setHoveredIdx(i)}
+              onMouseLeave={() => setHoveredIdx(null)}
+              style={{ cursor: "pointer" }}
+            >
+              <rect x={x - 36} y={pad.top} width={72} height={plotH} fill="transparent" />
+              {isHot && (
+                <line
+                  x1={x}
+                  y1={pad.top}
+                  x2={x}
+                  y2={height - pad.bottom}
+                  stroke="#11665e"
+                  strokeOpacity="0.25"
+                  strokeWidth="2"
+                />
+              )}
+              <circle
+                cx={x}
+                cy={yAt(r.f1)}
+                r={isHot ? 7 : 5.5}
+                fill="#11665e"
+                stroke="#fffefa"
+                strokeWidth="2"
+              />
               <text
                 x={x}
                 y={yAt(r.f1) - 10}
@@ -175,7 +256,14 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
                 {r.f1.toFixed(3)}
               </text>
 
-              <circle cx={x} cy={yAt(r.iou)} r="5" fill="#b45b20" stroke="#fffefa" strokeWidth="2" />
+              <circle
+                cx={x}
+                cy={yAt(r.iou)}
+                r={isHot ? 6.5 : 5}
+                fill="#b45b20"
+                stroke="#fffefa"
+                strokeWidth="2"
+              />
               <text
                 x={x}
                 y={yAt(r.iou) + 17}
@@ -212,6 +300,7 @@ interface TrainingCurveChartProps {
 }
 
 export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
+  const [hoveredEpoch, setHoveredEpoch] = useState<number | null>(null);
   const width = 680;
   const height = 250;
   const pad = { top: 24, right: 28, bottom: 38, left: 48 };
@@ -226,26 +315,31 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
   const iouLine = history.map((h) => `${xAt(h.epoch)},${yAt(h.val_iou)}`).join(" ");
   const lossLine = history.map((h) => `${xAt(h.epoch)},${yAt(h.train_loss)}`).join(" ");
   const bestEpoch = history.reduce((acc, cur) => (cur.val_f1 > acc.val_f1 ? cur : acc), history[0]);
+  const active = history.find((h) => h.epoch === hoveredEpoch) ?? bestEpoch;
 
   return (
-    <div>
-      <div className="chart-legend">
-        <span className="legend-item">
-          <span className="legend-swatch" style={{ background: "#11665e" }} />
-          Val F1-score
-        </span>
-        <span className="legend-item">
-          <span className="legend-swatch" style={{ background: "#5f9c92" }} />
-          Val IoU
-        </span>
-        <span className="legend-item">
-          <span className="legend-swatch" style={{ background: "#b45b20" }} />
-          Train Loss (CE + Lovász)
-        </span>
-        <span className="legend-item">
-          <span className="legend-dot" style={{ background: "#b45b20" }} />
-          Best checkpoint (Epoch {bestEpoch.epoch}: F1 {bestEpoch.val_f1.toFixed(4)})
-        </span>
+    <div className="chart-block">
+      <div className="chart-header-row">
+        <div className="chart-legend" style={{ marginBottom: 0 }}>
+          <span className="legend-item">
+            <span className="legend-swatch" style={{ background: "#11665e" }} />
+            Val F1
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch" style={{ background: "#5f9c92" }} />
+            Val IoU
+          </span>
+          <span className="legend-item">
+            <span className="legend-swatch" style={{ background: "#b45b20" }} />
+            Train Loss
+          </span>
+        </div>
+        <div className="chart-readout" aria-live="polite">
+          <strong>Epoch {active.epoch}:</strong> Val F1{" "}
+          <strong>{active.val_f1.toFixed(4)}</strong> · Val IoU {active.val_iou.toFixed(4)} · Loss{" "}
+          {active.train_loss.toFixed(4)}
+          {active.saved_best ? " · Lưu Best" : ""}
+        </div>
       </div>
       <svg
         className="chart-svg"
@@ -288,32 +382,50 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
         <polyline fill="none" stroke="#11665e" strokeWidth="3" points={f1Line} />
 
         <line
-          x1={xAt(bestEpoch.epoch)}
+          x1={xAt(active.epoch)}
           y1={pad.top}
-          x2={xAt(bestEpoch.epoch)}
+          x2={xAt(active.epoch)}
           y2={height - pad.bottom}
           stroke="#b45b20"
           strokeOpacity="0.35"
           strokeDasharray="3 3"
         />
+
+        {history.map((h) => {
+          const x = xAt(h.epoch);
+          return (
+            <rect
+              key={h.epoch}
+              x={x - plotW / 60}
+              y={pad.top}
+              width={plotW / 30}
+              height={plotH}
+              fill="transparent"
+              style={{ cursor: "pointer" }}
+              onMouseEnter={() => setHoveredEpoch(h.epoch)}
+              onMouseLeave={() => setHoveredEpoch(null)}
+            />
+          );
+        })}
+
         <circle
-          cx={xAt(bestEpoch.epoch)}
-          cy={yAt(bestEpoch.val_f1)}
-          r="6.5"
+          cx={xAt(active.epoch)}
+          cy={yAt(active.val_f1)}
+          r="6"
           fill="#b45b20"
           stroke="#fffefa"
           strokeWidth="2.5"
         />
         <text
-          x={xAt(bestEpoch.epoch) - 8}
-          y={yAt(bestEpoch.val_f1) - 12}
-          textAnchor="end"
+          x={active.epoch > 22 ? xAt(active.epoch) - 10 : xAt(active.epoch) + 10}
+          y={yAt(active.val_f1) - 10}
+          textAnchor={active.epoch > 22 ? "end" : "start"}
           fontSize="11"
           fontWeight="700"
           fill="#b45b20"
           fontFamily="Space Grotesk, sans-serif"
         >
-          E{bestEpoch.epoch} · {bestEpoch.val_f1.toFixed(4)}
+          E{active.epoch} · {active.val_f1.toFixed(4)}
         </text>
       </svg>
     </div>

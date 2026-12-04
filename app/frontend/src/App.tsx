@@ -6,13 +6,52 @@ import { InspectPage } from "./pages/InspectPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import type { ExperimentsData, NavSection, SystemStatus } from "./types";
 
+function parseHashSection(): NavSection {
+  const hash = window.location.hash.replace(/^#\/?/, "").toLowerCase();
+  if (hash === "inspect") return "inspect";
+  if (hash === "experiments") return "experiments";
+  return "overview";
+}
+
 export function App() {
-  const [section, setSection] = useState<NavSection>("overview");
+  const [section, setSection] = useState<NavSection>(() => parseHashSection());
   const [collapsed, setCollapsed] = useState(false);
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [experiments, setExperiments] = useState<ExperimentsData | null>(null);
   const [selectedCheckpointId, setSelectedCheckpointId] = useState("dtd_vn_finetuned");
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const navigate = useCallback((next: NavSection) => {
+    setSection(next);
+    const nextHash = `#${next}`;
+    if (window.location.hash !== nextHash) {
+      window.history.pushState(null, "", nextHash);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  useEffect(() => {
+    const onHashChange = () => setSection(parseHashSection());
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key === "1") {
+        e.preventDefault();
+        navigate("overview");
+      } else if (e.key === "2") {
+        e.preventDefault();
+        navigate("inspect");
+      } else if (e.key === "3") {
+        e.preventDefault();
+        navigate("experiments");
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [navigate]);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -39,7 +78,7 @@ export function App() {
     <div className="app-shell">
       <Sidebar
         active={section}
-        onSelect={setSection}
+        onSelect={navigate}
         collapsed={collapsed}
         onToggleCollapse={() => setCollapsed((v) => !v)}
         readyCount={status?.ready_checkpoints ?? 0}
@@ -58,7 +97,7 @@ export function App() {
             <OverviewPage
               status={status}
               experiments={experiments}
-              onNavigate={setSection}
+              onNavigate={navigate}
               onSelectCheckpoint={setSelectedCheckpointId}
             />
           )}

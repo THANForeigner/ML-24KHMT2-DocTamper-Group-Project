@@ -1,5 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
 import { ApiError, runInspection } from "../api";
+import {
+  applySelectCheckpoint,
+  applySelectFile,
+  applySetOverlayAlpha,
+  applySetThreshold,
+  applySubmitNotReady,
+  applySubmitStart,
+  applySubmitSuccess,
+  applySubmitValidationError,
+  canSubmitInspection,
+  createInitialInspectionState,
+  isInspectionStale,
+} from "../state/inspectionState";
 import type { CheckpointStatus, InspectionResult, SystemStatus } from "../types";
 
 interface InspectPageProps {
@@ -11,12 +24,15 @@ interface InspectPageProps {
 
 type ViewerMode = "overlay" | "heatmap" | "mask" | "compare";
 
-interface SubmittedSignature {
-  fileKey: string;
-  checkpointId: string;
-  threshold: number;
-  overlayAlpha: number;
-}
+const SETUP_SNIPPET = `# 1. Clone upstream DocTamper (commit đã ghim)
+git clone https://github.com/qcf-568/DocTamper.git external/DocTamper
+git -C external/DocTamper checkout 2d53389932f72941575adbb595377955d366881c
+
+# 2. Đặt các file trọng số vào checkpoints/
+#    vph_imagenet.pt, swin_imagenet.pt, dtd_doctamper.pth, best_dtd_vn.pth
+
+# 3. Cài thư viện ML inference (Python 3.10 + libjpeg-dev)
+pip install -r app/backend/requirements-ml.txt`;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -71,28 +87,31 @@ export function InspectPage({
   onSelectCheckpointId,
   onRefreshStatus,
 }: InspectPageProps) {
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [imageDims, setImageDims] = useState<{ w: number; h: number } | null>(null);
-  const [dragging, setDragging] = useState(false);
-
-  const [threshold, setThreshold] = useState<number>(0.5);
-  const [overlayAlpha, setOverlayAlpha] = useState<number>(0.55);
-
-  const [submitting, setSubmitting] = useState(false);
-  const [result, setResult] = useState<InspectionResult | null>(null);
-  const [submittedSig, setSubmittedSig] = useState<SubmittedSignature | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [missingReqs, setMissingReqs] = useState<string[] | null>(null);
-
-  const [viewerMode, setViewerMode] = useState<ViewerMode>("overlay");
-  const [compareSplit, setCompareSplit] = useState<number>(50);
-
   const checkpoints = status?.checkpoints ?? [];
   const activeCkpt: CheckpointStatus | undefined = useMemo(
     () => checkpoints.find((c) => c.id === selectedCheckpointId) ?? checkpoints[0],
     [checkpoints, selectedCheckpointId],
   );
+
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [imageDims, setImageDims] = useState<{ w: number; h: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const [machine, setMachine] = useState(() =>
+    createInitialInspectionState(selectedCheckpointId, activeCkpt?.ready ?? false),
+  );
+
+  const [viewerMode, setViewerMode] = useState<ViewerMode>("overlay");
+  const [compareSplit, setCompareSplit] = useState<number>(50);
+  const [zoomFull, setZoomFull] = useState<boolean>(false);
+  const [copiedSetup, setCopiedSetup] = useState<boolean>(false);
+
+  useEffect(() => {
+    setMachine((prev) =>
+      applySelectCheckpoint(prev, selectedCheckpointId, activeCkpt?.ready ?? false),
+    );
+  }, [selectedCheckpointId, activeCkpt?.ready]);
 
   const contract = status?.input_contract;
   const maxBytes = contract?.max_file_size_bytes ?? 10 * 1024 * 1024;
@@ -112,78 +131,132 @@ export function InspectPage({
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  const currentFileKey = file ? `${file.name}:${file.size}:${file.lastModified}` : "";
-  const isStale =
-    result !== null &&
-    submittedSig !== null &&
-    (submittedSig.fileKey !== currentFileKey ||
-      submittedSig.checkpointId !== selectedCheckpointId ||
-      Math.abs(submittedSig.threshold - threshold) > 1e-6 ||
-      Math.abs(submittedSig.overlayAlpha - overlayAlpha) > 1e-6);
+  const isStale = isInspectionStale(machine);
+  const canSubmit = canSubmitInspection(machine);
+  const result = machine.result;
 
   const isNonJpeg =
-    file !== null &&
-    file.type !== "image/jpeg" &&
-    !/\.jpe?g$/i.test(file.name);
+    file !== null && file.type !== "image/jpeg" && !/\.jpe?g$/i.test(file.name);
 
   function handleChooseFile(chosen: File | null) {
-    setErrorMsg(null);
-    setMissingReqs(null);
-    if (!chosen) return;
+    if (!chosen) {
+      setFile(null);
+      setMachine((prev) => applySelectFile(prev, null));
+      return;
+    }
 
     const validExt = /\.(jpe?g|png|webp)$/i.test(chosen.name);
     const validMime = ["image/jpeg", "image/png", "image/webp", ""].includes(chosen.type);
     if (!validExt && !validMime) {
-      setErrorMsg("Định dạng không hỗ trợ. Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP.");
+      setMachine((prev) =>
+        applySubmitValidationError(
+          prev,
+          "Định dạng không hỗ trợ. Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP.",
+        ),
+      );
       return;
     }
     if (chosen.size > maxBytes) {
-      setErrorMsg(`Tệp vượt quá giới hạn ${maxMb} MB (${formatBytes(chosen.size)}).`);
+      setMachine((prev) =>
+        applySubmitValidationError(
+          prev,
+          `Tệp vượt quá giới hạn ${maxMb} MB (${formatBytes(chosen.size)}).`,
+        ),
+      );
       return;
     }
+
+    const key = `${chosen.name}:${chosen.size}:${chosen.lastModified}`;
     setFile(chosen);
+    setMachine((prev) => applySelectFile(prev, key));
   }
 
   async function handleRunInspection() {
-    if (!file) {
-      setErrorMsg("Vui lòng chọn một ảnh tài liệu trước khi chạy kiểm định.");
+    if (!file || !canSubmit) {
+      setMachine((prev) =>
+        applySubmitValidationError(
+          prev,
+          "Vui lòng chọn một ảnh tài liệu trước khi chạy kiểm định.",
+        ),
+      );
       return;
     }
-    setSubmitting(true);
-    setErrorMsg(null);
-    setMissingReqs(null);
+
+    setMachine((prev) => applySubmitStart(prev));
 
     try {
       const res = await runInspection({
         file,
-        checkpointId: selectedCheckpointId,
-        threshold,
-        overlayAlpha,
+        checkpointId: machine.checkpointId,
+        threshold: machine.threshold,
+        overlayAlpha: machine.overlayAlpha,
       });
-      setResult(res);
-      setSubmittedSig({
-        fileKey: currentFileKey,
-        checkpointId: selectedCheckpointId,
-        threshold,
-        overlayAlpha,
-      });
+      setMachine((prev) =>
+        applySubmitSuccess({ ...prev, checkpointReady: true }, res),
+      );
       onRefreshStatus();
     } catch (err) {
-      if (err instanceof ApiError) {
-        setErrorMsg(err.message);
-        if (err.missingRequirements?.length) {
-          setMissingReqs(err.missingRequirements);
-        }
+      if (err instanceof ApiError && err.status === 503) {
+        setMachine((prev) =>
+          applySubmitNotReady(
+            { ...prev, checkpointReady: false },
+            err.message,
+            err.missingRequirements ?? [],
+          ),
+        );
+      } else if (err instanceof ApiError) {
+        setMachine((prev) => applySubmitValidationError(prev, err.message));
       } else {
-        setErrorMsg("Không thể gửi yêu cầu kiểm định tới máy chủ FastAPI.");
+        setMachine((prev) =>
+          applySubmitValidationError(
+            prev,
+            "Không thể gửi yêu cầu kiểm định tới máy chủ FastAPI.",
+          ),
+        );
       }
-    } finally {
-      setSubmitting(false);
     }
   }
 
+  async function handleCopySetup() {
+    try {
+      await navigator.clipboard.writeText(SETUP_SNIPPET);
+      setCopiedSetup(true);
+      window.setTimeout(() => setCopiedSetup(false), 1800);
+    } catch {
+      // clipboard permission fallback
+    }
+  }
+
+  const runtimeChecks = useMemo(() => {
+    if (!status) return [];
+    const items: Array<{ label: string; ok: boolean; detail: string }> = [];
+    for (const [pkg, ok] of Object.entries(status.runtime.packages)) {
+      items.push({ label: pkg, ok, detail: ok ? "Đã cài" : "Chưa cài" });
+    }
+    items.push({
+      label: "external/DocTamper",
+      ok: status.runtime.upstream_dtd_present,
+      detail: status.runtime.upstream_dtd_present ? "Đã có models/dtd.py" : "Thiếu repo gốc",
+    });
+    for (const [bname, binfo] of Object.entries(status.runtime.backbones)) {
+      items.push({
+        label: bname,
+        ok: binfo.present,
+        detail: binfo.present ? "Sẵn sàng" : "Thiếu backbone",
+      });
+    }
+    if (activeCkpt) {
+      items.push({
+        label: activeCkpt.filename,
+        ok: activeCkpt.checkpoint_present,
+        detail: activeCkpt.checkpoint_present ? "Đã có file" : "Thiếu checkpoint",
+      });
+    }
+    return items;
+  }, [status, activeCkpt]);
+
   return (
-    <div>
+    <div className="fade-in">
       <header className="page-header">
         <span className="eyebrow">Phòng thí nghiệm / 01</span>
         <h1>Một tài liệu. Nhiều lớp tín hiệu.</h1>
@@ -232,7 +305,20 @@ export function InspectPage({
           )}
 
           <div>
-            <span className="card-index">ẢNH TÀI LIỆU</span>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem" }}>
+              <span className="card-index" style={{ marginBottom: 0 }}>
+                ẢNH TÀI LIỆU
+              </span>
+              {file && (
+                <button
+                  type="button"
+                  className="text-link-btn"
+                  onClick={() => handleChooseFile(null)}
+                >
+                  Xóa ảnh
+                </button>
+              )}
+            </div>
             <div
               className={`dropzone${dragging ? " dragging" : ""}`}
               onDragOver={(e) => {
@@ -297,7 +383,7 @@ export function InspectPage({
             <div className="field">
               <label htmlFor="threshold-range">
                 <span>Ngưỡng mặt nạ</span>
-                <code className="code-inline">{threshold.toFixed(2)}</code>
+                <code className="code-inline">{machine.threshold.toFixed(2)}</code>
               </label>
               <input
                 id="threshold-range"
@@ -306,15 +392,17 @@ export function InspectPage({
                 min={0.1}
                 max={0.9}
                 step={0.05}
-                value={threshold}
-                onChange={(e) => setThreshold(parseFloat(e.target.value))}
+                value={machine.threshold}
+                onChange={(e) =>
+                  setMachine((prev) => applySetThreshold(prev, parseFloat(e.target.value)))
+                }
               />
             </div>
 
             <div className="field">
               <label htmlFor="alpha-range">
                 <span>Độ đậm lớp phủ</span>
-                <code className="code-inline">{Math.round(overlayAlpha * 100)}%</code>
+                <code className="code-inline">{Math.round(machine.overlayAlpha * 100)}%</code>
               </label>
               <input
                 id="alpha-range"
@@ -323,8 +411,10 @@ export function InspectPage({
                 min={0.2}
                 max={0.85}
                 step={0.05}
-                value={overlayAlpha}
-                onChange={(e) => setOverlayAlpha(parseFloat(e.target.value))}
+                value={machine.overlayAlpha}
+                onChange={(e) =>
+                  setMachine((prev) => applySetOverlayAlpha(prev, parseFloat(e.target.value)))
+                }
               />
             </div>
           </div>
@@ -332,10 +422,10 @@ export function InspectPage({
           <button
             type="button"
             className="btn btn-primary btn-full"
-            disabled={!file || submitting}
-            onClick={handleRunInspection}
+            disabled={!canSubmit}
+            onClick={() => void handleRunInspection()}
           >
-            {submitting ? "Đang chạy suy luận DTD..." : "Chạy kiểm định"}
+            {machine.submitting ? "Đang chạy suy luận DTD..." : "Chạy kiểm định"}
           </button>
 
           <p className="caption">
@@ -358,12 +448,12 @@ export function InspectPage({
             )}
           </div>
 
-          {errorMsg && (
+          {machine.errorMsg && (
             <div className="callout callout-danger" role="alert">
-              <strong>Không thể hoàn tất kiểm định:</strong> {errorMsg}
-              {missingReqs && missingReqs.length > 0 && (
+              <strong>Không thể hoàn tất kiểm định:</strong> {machine.errorMsg}
+              {machine.missingReqs && machine.missingReqs.length > 0 && (
                 <ul className="req-list">
-                  {missingReqs.map((req) => (
+                  {machine.missingReqs.map((req) => (
                     <li key={req}>{req}</li>
                   ))}
                 </ul>
@@ -437,6 +527,14 @@ export function InspectPage({
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"
+                    onClick={() => setZoomFull((z) => !z)}
+                    aria-pressed={zoomFull}
+                  >
+                    {zoomFull ? "Thu vừa khung" : "Phóng 100%"}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
                     onClick={() =>
                       downloadBase64Png(result.mask_png_b64, `mask_${result.checkpoint_id}.png`)
                     }
@@ -456,6 +554,8 @@ export function InspectPage({
               {viewerMode === "compare" ? (
                 <div className="panel-stack" style={{ gap: "0.65rem" }}>
                   <div className="compare-container">
+                    <span className="compare-pill left">Chồng lớp DTD</span>
+                    <span className="compare-pill right">Ảnh gốc</span>
                     <img
                       className="compare-base"
                       src={`data:image/png;base64,${result.original_png_b64}`}
@@ -474,7 +574,7 @@ export function InspectPage({
                   </div>
                   <div className="field">
                     <label htmlFor="compare-slider">
-                      <span>Trượt so sánh (Trái: Chồng lớp DTD · Phải: Ảnh gốc)</span>
+                      <span>Trượt so sánh (dùng chuột hoặc phím mũi tên)</span>
                       <code className="code-inline">{compareSplit}%</code>
                     </label>
                     <input
@@ -489,7 +589,7 @@ export function InspectPage({
                   </div>
                 </div>
               ) : (
-                <div className="viewer-stage">
+                <div className={`viewer-stage${zoomFull ? " zoom-full" : ""}`}>
                   <img
                     src={`data:image/png;base64,${
                       viewerMode === "overlay"
@@ -531,26 +631,36 @@ export function InspectPage({
             <div className="panel-stack">
               {activeCkpt && !activeCkpt.ready ? (
                 <div className="callout callout-warn">
-                  <strong>Checkpoint chưa được nạp trên máy chủ này</strong>
-                  <p style={{ marginTop: "0.35rem" }}>
-                    Hệ thống tuân thủ nguyên tắc không tạo mặt nạ giả lập khi thiếu trọng số thật.
-                    Để bật suy luận cho <strong>{activeCkpt.name}</strong>, cần hoàn thiện các mục
-                    sau:
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
+                    <strong>Checkpoint chưa được nạp trên máy chủ này</strong>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => void handleCopySetup()}
+                    >
+                      {copiedSetup ? "Đã sao chép lệnh" : "Sao chép lệnh cài đặt"}
+                    </button>
+                  </div>
+                  <p style={{ marginTop: "0.4rem" }}>
+                    Hệ thống giữ nguyên tắc không tạo mặt nạ giả lập khi thiếu trọng số thật. Bảng
+                    dưới liệt kê trạng thái trực tiếp các thành phần cần thiết cho{" "}
+                    <strong>{activeCkpt.name}</strong>:
                   </p>
-                  <ul className="req-list">
-                    {activeCkpt.missing_requirements.map((item) => (
-                      <li key={item}>{item}</li>
+
+                  <div className="checklist-grid">
+                    {runtimeChecks.map((item) => (
+                      <div key={item.label} className="checklist-item">
+                        <span
+                          className={`status-indicator${item.ok ? " ready" : ""}`}
+                          aria-hidden="true"
+                        />
+                        <code className="code-inline">{item.label}</code>
+                        <span className="checklist-detail">{item.detail}</span>
+                      </div>
                     ))}
-                  </ul>
-                  <pre className="code-block">{`# 1. Clone upstream DocTamper (commit đã ghim)
-git clone https://github.com/qcf-568/DocTamper.git external/DocTamper
-git -C external/DocTamper checkout 2d53389932f72941575adbb595377955d366881c
+                  </div>
 
-# 2. Đặt các file trọng số vào checkpoints/
-#    vph_imagenet.pt, swin_imagenet.pt, dtd_doctamper.pth, best_dtd_vn.pth
-
-# 3. Cài thư viện ML inference (Python 3.10 + libjpeg-dev)
-pip install -r app/backend/requirements-ml.txt`}</pre>
+                  <pre className="code-block">{SETUP_SNIPPET}</pre>
                 </div>
               ) : (
                 <div className="callout">
