@@ -153,11 +153,11 @@ interface RobustnessLineChartProps {
 
 export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
-  const width = 560;
-  const height = 252;
-  const pad = { top: 28, right: 30, bottom: 40, left: 54 };
-  const insetLeft = 38;
-  const insetRight = 28;
+  const width = 460;
+  const height = 240;
+  const pad = { top: 28, right: 24, bottom: 38, left: 52 };
+  const insetLeft = 36;
+  const insetRight = 24;
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
   const innerW = plotW - insetLeft - insetRight;
@@ -209,7 +209,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
               x={pad.left - 8}
               y={yAt(v) + 4}
               textAnchor="end"
-              fontSize="12"
+              fontSize="13"
               fill="#536570"
               fontFamily="Space Grotesk, sans-serif"
             >
@@ -255,7 +255,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
                 x={x}
                 y={yAt(r.f1) - 10}
                 textAnchor="middle"
-                fontSize="12"
+                fontSize="13"
                 fontWeight="700"
                 fill="#0b4e49"
                 fontFamily="Space Grotesk, sans-serif"
@@ -273,9 +273,9 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
               />
               <text
                 x={x}
-                y={yAt(r.iou) + 17}
+                y={yAt(r.iou) + 18}
                 textAnchor="middle"
-                fontSize="12"
+                fontSize="13"
                 fontWeight="700"
                 fill="#b45b20"
                 fontFamily="Space Grotesk, sans-serif"
@@ -287,7 +287,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
                 x={x}
                 y={height - 10}
                 textAnchor="middle"
-                fontSize="12"
+                fontSize="13"
                 fontWeight="600"
                 fill="#172c35"
                 fontFamily="Space Grotesk, sans-serif"
@@ -366,7 +366,7 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
               x={pad.left - 8}
               y={yAt(v) + 4}
               textAnchor="end"
-              fontSize="12"
+              fontSize="13"
               fill="#536570"
               fontFamily="Space Grotesk, sans-serif"
             >

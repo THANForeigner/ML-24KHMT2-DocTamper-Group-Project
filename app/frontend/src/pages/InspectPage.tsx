@@ -34,11 +34,14 @@ interface InspectPageProps {
 type ViewerMode = "overlay" | "heatmap" | "mask" | "compare";
 
 const SETUP_SNIPPET = `# 1. Clone upstream DocTamper (commit đã ghim)
-git clone https://github.com/qcf-568/DocTamper.git external/DocTamper
-git -C external/DocTamper checkout 2d53389932f72941575adbb595377955d366881c
+git clone https://github.com/qcf-568/DocTamper.git \\
+  external/DocTamper
+git -C external/DocTamper checkout \\
+  2d53389932f72941575adbb595377955d366881c
 
 # 2. Đặt các file trọng số vào checkpoints/
-#    vph_imagenet.pt, swin_imagenet.pt, dtd_doctamper.pth, best_dtd_vn.pth
+#    vph_imagenet.pt, swin_imagenet.pt,
+#    dtd_doctamper.pth, best_dtd_vn.pth
 
 # 3. Cài thư viện ML inference (Python 3.10 + libjpeg-dev)
 pip install -r app/backend/requirements-ml.txt`;
@@ -658,14 +661,14 @@ export function InspectPage({
               {activeCkpt && !activeCkpt.ready ? (
                 <div className="callout callout-warn">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                    <strong>Checkpoint chưa được nạp trên máy chủ này</strong>
+                    <strong>Chưa nạp trọng số DTD</strong>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
                       onClick={() => void handleCopySetup()}
                     >
                       {copiedSetup ? <IconCheck width={15} height={15} /> : <IconCopy width={15} height={15} />}
-                      <span>{copiedSetup ? "Đã sao chép lệnh" : "Sao chép lệnh cài đặt"}</span>
+                      <span>{copiedSetup ? "Đã sao chép" : "Sao chép lệnh"}</span>
                     </button>
                   </div>
                   <p style={{ marginTop: "0.4rem" }}>

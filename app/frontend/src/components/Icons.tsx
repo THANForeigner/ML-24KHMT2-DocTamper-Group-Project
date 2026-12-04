@@ -135,32 +135,30 @@ export function IconScan(props: IconProps) {
  */
 export function DtdPipelineGraphic() {
   return (
-    <div className="chart-scroll-wrap chart-scroll-compact">
+    <div className="pipeline-wrap">
+      {/* Desktop / Tablet horizontal layout */}
       <svg
-        className="pipeline-graphic chart-svg"
+        className="pipeline-graphic pipeline-horizontal"
         viewBox="0 0 540 124"
         role="img"
         aria-label="Sơ đồ hai nhánh DTD: RGB Swin Transformer kết hợp hệ số JPEG DCT 8x8 tạo bản đồ xác suất giả mạo"
       >
         <defs>
-          <pattern id="dctGrid" width="8" height="8" patternUnits="userSpaceOnUse">
+          <pattern id="dctGridH" width="8" height="8" patternUnits="userSpaceOnUse">
             <path d="M 8 0 L 0 0 0 8" fill="none" stroke="#c3d9cb" strokeWidth="0.75" />
           </pattern>
         </defs>
 
-        {/* Node 1: Document input */}
         <rect x="6" y="18" width="114" height="88" rx="10" fill="#f5f6f0" stroke="#c3d9cb" strokeWidth="1.25" />
-        <rect x="18" y="30" width="90" height="44" rx="4" fill="url(#dctGrid)" stroke="#11665e" strokeWidth="1" />
+        <rect x="18" y="30" width="90" height="44" rx="4" fill="url(#dctGridH)" stroke="#11665e" strokeWidth="1" />
         <rect x="48" y="43" width="26" height="18" rx="2" fill="#e5db8a" fillOpacity="0.7" stroke="#b45b20" strokeWidth="1.25" />
         <text x="63" y="94" textAnchor="middle" fontSize="12" fontWeight="700" fill="#172c35" fontFamily="Space Grotesk, sans-serif">
           512×512 TILES
         </text>
 
-        {/* Arrows split */}
         <path d="M 120 50 C 140 50, 140 34, 162 34" fill="none" stroke="#11665e" strokeWidth="1.8" />
         <path d="M 120 74 C 140 74, 140 90, 162 90" fill="none" stroke="#b45b20" strokeWidth="1.8" strokeDasharray="4 3" />
 
-        {/* Node 2A: RGB Swin */}
         <rect x="162" y="12" width="166" height="44" rx="8" fill="#e8f2eb" stroke="#11665e" strokeWidth="1.25" />
         <text x="245" y="31" textAnchor="middle" fontSize="12" fontWeight="700" fill="#0b4e49" fontFamily="Space Grotesk, sans-serif">
           NHÁNH RGB · SWIN
@@ -169,7 +167,6 @@ export function DtdPipelineGraphic() {
           Biên nét &amp; kết cấu chữ
         </text>
 
-        {/* Node 2B: DCT VPH */}
         <rect x="162" y="68" width="166" height="44" rx="8" fill="#fdf5e6" stroke="#e0c088" strokeWidth="1.25" />
         <text x="245" y="87" textAnchor="middle" fontSize="12" fontWeight="700" fill="#7a4708" fontFamily="Space Grotesk, sans-serif">
           NHÁNH DCT · VPH
@@ -178,16 +175,75 @@ export function DtdPipelineGraphic() {
           Hệ số 8×8 &amp; Q-table
         </text>
 
-        {/* Arrows merge */}
         <path d="M 328 34 C 350 34, 350 54, 372 54" fill="none" stroke="#11665e" strokeWidth="1.8" />
         <path d="M 328 90 C 350 90, 350 70, 372 70" fill="none" stroke="#b45b20" strokeWidth="1.8" strokeDasharray="4 3" />
 
-        {/* Node 3: Forensic Map */}
         <rect x="372" y="18" width="162" height="88" rx="10" fill="#183b43" stroke="#11665e" strokeWidth="1.25" />
         <rect x="386" y="30" width="134" height="42" rx="5" fill="#122b31" stroke="#366767" strokeWidth="1" />
         <rect x="428" y="41" width="42" height="20" rx="3" fill="#e5db8a" fillOpacity="0.92" />
         <text x="453" y="94" textAnchor="middle" fontSize="12" fontWeight="700" fill="#f9faf2" fontFamily="Space Grotesk, sans-serif">
           OVERLAY · MASK
+        </text>
+      </svg>
+
+      {/* Mobile vertical layout — fits 100% cleanly inside 360px screens with zero clipping */}
+      <svg
+        className="pipeline-graphic pipeline-vertical"
+        viewBox="0 0 300 264"
+        role="img"
+        aria-label="Sơ đồ hai nhánh DTD: RGB Swin Transformer kết hợp hệ số JPEG DCT 8x8 tạo bản đồ xác suất giả mạo"
+      >
+        <defs>
+          <pattern id="dctGridV" width="8" height="8" patternUnits="userSpaceOnUse">
+            <path d="M 8 0 L 0 0 0 8" fill="none" stroke="#c3d9cb" strokeWidth="0.75" />
+          </pattern>
+        </defs>
+
+        {/* Stage 1: Tiles */}
+        <rect x="30" y="6" width="240" height="58" rx="10" fill="#f5f6f0" stroke="#c3d9cb" strokeWidth="1.25" />
+        <rect x="44" y="16" width="54" height="38" rx="4" fill="url(#dctGridV)" stroke="#11665e" strokeWidth="1" />
+        <rect x="62" y="27" width="18" height="14" rx="2" fill="#e5db8a" fillOpacity="0.75" stroke="#b45b20" strokeWidth="1.2" />
+        <text x="112" y="32" fontSize="12" fontWeight="700" fill="#172c35" fontFamily="Space Grotesk, sans-serif">
+          512×512 TILES
+        </text>
+        <text x="112" y="49" fontSize="12" fill="#536570" fontFamily="DM Sans, sans-serif">
+          Bước trượt 384 px
+        </text>
+
+        {/* Split arrows */}
+        <path d="M 110 64 L 78 90" fill="none" stroke="#11665e" strokeWidth="1.8" />
+        <path d="M 190 64 L 222 90" fill="none" stroke="#b45b20" strokeWidth="1.8" strokeDasharray="4 3" />
+
+        {/* Stage 2: Parallel streams */}
+        <rect x="6" y="92" width="138" height="62" rx="8" fill="#e8f2eb" stroke="#11665e" strokeWidth="1.25" />
+        <text x="75" y="116" textAnchor="middle" fontSize="12" fontWeight="700" fill="#0b4e49" fontFamily="Space Grotesk, sans-serif">
+          RGB · SWIN
+        </text>
+        <text x="75" y="136" textAnchor="middle" fontSize="12" fill="#536570" fontFamily="DM Sans, sans-serif">
+          Biên nét &amp; chữ
+        </text>
+
+        <rect x="156" y="92" width="138" height="62" rx="8" fill="#fdf5e6" stroke="#e0c088" strokeWidth="1.25" />
+        <text x="225" y="116" textAnchor="middle" fontSize="12" fontWeight="700" fill="#7a4708" fontFamily="Space Grotesk, sans-serif">
+          DCT · VPH
+        </text>
+        <text x="225" y="136" textAnchor="middle" fontSize="12" fill="#536570" fontFamily="DM Sans, sans-serif">
+          Hệ số 8×8
+        </text>
+
+        {/* Merge arrows */}
+        <path d="M 78 154 L 118 182" fill="none" stroke="#11665e" strokeWidth="1.8" />
+        <path d="M 222 154 L 182 182" fill="none" stroke="#b45b20" strokeWidth="1.8" strokeDasharray="4 3" />
+
+        {/* Stage 3: Output */}
+        <rect x="20" y="184" width="260" height="72" rx="10" fill="#183b43" stroke="#11665e" strokeWidth="1.25" />
+        <rect x="34" y="196" width="84" height="48" rx="5" fill="#122b31" stroke="#366767" strokeWidth="1" />
+        <rect x="58" y="210" width="34" height="18" rx="3" fill="#e5db8a" fillOpacity="0.92" />
+        <text x="132" y="217" fontSize="12" fontWeight="700" fill="#f9faf2" fontFamily="Space Grotesk, sans-serif">
+          OVERLAY · MASK
+        </text>
+        <text x="132" y="236" fontSize="12" fill="#c5e9d1" fontFamily="DM Sans, sans-serif">
+          Bản đồ xác suất ghép ô
         </text>
       </svg>
     </div>

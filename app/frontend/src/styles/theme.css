@@ -785,11 +785,19 @@ input:focus-visible,
   transform: scale(1.12);
 }
 
+.pipeline-wrap {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
 .pipeline-graphic {
   width: 100%;
   height: auto;
   display: block;
-  margin-top: 0.75rem;
+}
+
+.pipeline-vertical {
+  display: none;
 }
 
 .skeleton-line {
@@ -1208,8 +1216,7 @@ input:focus-visible,
   line-height: 1.55;
   overflow-x: auto;
   max-width: 100%;
-  white-space: pre-wrap;
-  word-break: break-word;
+  white-space: pre;
 }
 
 /* Charts */
@@ -1263,16 +1270,38 @@ input:focus-visible,
 }
 
 @media (max-width: 1040px) {
-  .inspect-layout {
+  .inspect-layout,
+  .grid-2 {
     grid-template-columns: 1fr;
   }
 
   .grid-3 {
-    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .grid-3 > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .scroll-cue {
+    display: flex;
+  }
+
+  .chart-scroll-wrap {
+    box-shadow: inset -12px 0 12px -12px rgba(23, 44, 53, 0.14);
+    padding-bottom: 0.25rem;
+  }
+
+  .chart-scroll-wrap .chart-svg {
+    min-width: 540px;
+  }
+
+  .chart-scroll-wrap.chart-scroll-compact .chart-svg {
+    min-width: 440px;
   }
 }
 
@@ -1327,28 +1356,28 @@ input:focus-visible,
     display: flex;
   }
 
-  .grid-2,
   .grid-3 {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 640px) {
-  .chart-scroll-wrap {
-    box-shadow: inset -12px 0 12px -12px rgba(23, 44, 53, 0.14);
-    padding-bottom: 0.25rem;
-  }
-
-  .chart-scroll-wrap .chart-svg {
-    min-width: 520px;
-  }
-
-  .chart-scroll-wrap.chart-scroll-compact .chart-svg {
-    min-width: 440px;
-  }
-}
-
 @media (max-width: 600px) {
+  .panel {
+    padding: 1.15rem;
+  }
+
+  .callout {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .pipeline-horizontal {
+    display: none;
+  }
+
+  .pipeline-vertical {
+    display: block;
+  }
+
   .stats-strip {
     grid-template-columns: 1fr;
   }
@@ -1373,6 +1402,12 @@ input:focus-visible,
 
   .checklist-item {
     grid-template-columns: 0.5rem minmax(0, 1fr);
+    padding: 0.45rem 0.55rem;
+  }
+
+  .checklist-item .code-inline {
+    padding: 0.1rem 0.3rem;
+    font-size: 0.75rem;
   }
 
   .checklist-detail {
