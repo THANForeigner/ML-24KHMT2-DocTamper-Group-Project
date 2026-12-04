@@ -481,8 +481,12 @@ def create_app(
 
     else:
 
-        @app.get("/", response_class=HTMLResponse)
-        def frontend_not_built() -> HTMLResponse:
+        @app.get("/{full_path:path}", response_class=HTMLResponse)
+        def frontend_not_built(full_path: str) -> Response:
+            if full_path == "api" or full_path.startswith("api/"):
+                raise HTTPException(status_code=404, detail="API endpoint not found.")
+            if full_path == "favicon.ico":
+                return Response(status_code=204)
             return HTMLResponse(
                 status_code=503,
                 content=(

@@ -346,4 +346,8 @@ def test_missing_frontend_build_returns_readable_message(
     resp = client.get("/")
     assert resp.status_code == 503
     assert "npm run build" in resp.text
+    sub = client.get("/inspect")
+    assert sub.status_code == 503
+    assert "npm run build" in sub.text
+    assert client.get("/api/nonexistent").status_code == 404
     assert client.get("/api/health").status_code == 200
