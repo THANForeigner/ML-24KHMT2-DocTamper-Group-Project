@@ -23,8 +23,9 @@ aggregation schemes as interchangeable.
 
 Validate the Vietnamese notebook's CLTD worker updates and schedule before
 claiming the described curriculum was executed. Record deviations from the
-paper. Evaluate both checkpoints for robustness and false positives when making
-comparative claims; choose thresholds using validation, not test results.
+paper. Evaluate both checkpoints for JPEG robustness when making comparative
+claims; choose thresholds using validation, not test results. Clean originals
+are used only for human visual reference and leakage audits, not as model inputs.
 
 The repository supports both model improvement and a website. The assignment
 asks for exactly one primary direction in Section 3.4; identify that direction
