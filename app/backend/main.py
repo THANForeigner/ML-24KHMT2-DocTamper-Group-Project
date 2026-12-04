@@ -277,6 +277,7 @@ def create_app(
     resolved_ckpt_dir = checkpoints_dir or DEFAULT_CHECKPOINTS_DIR
     resolved_upstream_dir = upstream_dir or DEFAULT_UPSTREAM_DIR
     recent_runs: deque[dict[str, Any]] = deque(maxlen=25)
+    recent_runs_lock = threading.Lock()
 
     app = FastAPI(
         title="DTD / VN — Document Forgery Detection API",
@@ -311,11 +312,13 @@ def create_app(
         )
         ready_count = sum(1 for item in statuses if item["ready"])
 
-        latencies = [run["total_ms"] for run in recent_runs]
+        with recent_runs_lock:
+            runs_snapshot = list(recent_runs)
+        latencies = [run["total_ms"] for run in runs_snapshot]
         telemetry = {
-            "runs_recorded": len(recent_runs),
+            "runs_recorded": len(runs_snapshot),
             "avg_total_ms": round(sum(latencies) / len(latencies), 2) if latencies else None,
-            "recent_runs": list(recent_runs),
+            "recent_runs": runs_snapshot,
         }
 
         return {
@@ -369,6 +372,12 @@ def create_app(
 
         # Read at most MAX_FILE_SIZE_BYTES + 1 to fail fast without exhausting memory
         raw_bytes = await file.read(MAX_FILE_SIZE_BYTES + 1)
+        if len(raw_bytes) > MAX_FILE_SIZE_BYTES:
+            max_mb = MAX_FILE_SIZE_BYTES // (1024 * 1024)
+            raise HTTPException(
+                status_code=400,
+                detail=f"Dung lượng tệp vượt quá giới hạn {max_mb} MB.",
+            )
 
         try:
             # Fast-fail metadata and image header bounds before decompressing full pixel buffers
@@ -430,18 +439,19 @@ def create_app(
                 detail="Đã xảy ra lỗi nội bộ khi chạy suy luận DTD. Vui lòng kiểm tra nhật ký máy chủ.",
             ) from exc
 
-        recent_runs.appendleft(
-            {
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "checkpoint_id": result.checkpoint_id,
-                "device": result.device,
-                "resolution": f"{result.width}x{result.height}",
-                "tiles": result.tiles_evaluated,
-                "dct_source": result.dct_source,
-                "total_ms": result.total_ms,
-                "suspected_area_percent": result.suspected_area_percent,
-            }
-        )
+        with recent_runs_lock:
+            recent_runs.appendleft(
+                {
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "checkpoint_id": result.checkpoint_id,
+                    "device": result.device,
+                    "resolution": f"{result.width}x{result.height}",
+                    "tiles": result.tiles_evaluated,
+                    "dct_source": result.dct_source,
+                    "total_ms": result.total_ms,
+                    "suspected_area_percent": result.suspected_area_percent,
+                }
+            )
         return JSONResponse(status_code=200, content=result.to_dict())
 
     if FRONTEND_DIST_DIR.is_dir():
@@ -452,12 +462,14 @@ def create_app(
 
         @app.get("/{full_path:path}")
         def serve_spa(full_path: str) -> FileResponse:
+            if "\x00" in full_path:
+                raise HTTPException(status_code=404, detail="Resource not found.")
             if full_path == "api" or full_path.startswith("api/"):
                 raise HTTPException(status_code=404, detail="API endpoint not found.")
             if full_path:
                 try:
                     candidate = (dist_root / full_path).resolve()
-                except OSError as exc:
+                except (OSError, ValueError) as exc:
                     raise HTTPException(status_code=404, detail="Resource not found.") from exc
                 if not candidate.is_relative_to(dist_root):
                     raise HTTPException(status_code=404, detail="Resource not found.")

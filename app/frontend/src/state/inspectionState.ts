@@ -186,6 +186,17 @@ export function applySubmitAbort(
   };
 }
 
+export function applyClientValidationError(
+  state: InspectionMachineState,
+  detail: string,
+): InspectionMachineState {
+  return {
+    ...state,
+    errorMsg: detail,
+    missingReqs: null,
+  };
+}
+
 export function applySubmitValidationError(
   state: InspectionMachineState,
   detail: string,

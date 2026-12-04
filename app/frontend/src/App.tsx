@@ -141,9 +141,11 @@ export function App() {
           <div hidden={section !== "inspect"}>
             <InspectPage
               status={status}
+              statusError={statusError}
               selectedCheckpointId={selectedCheckpointId}
               onSelectCheckpointId={setSelectedCheckpointId}
               onRefreshStatus={() => void refreshStatus()}
+              onRetryStatus={retryAll}
             />
           </div>
 

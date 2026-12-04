@@ -259,10 +259,26 @@ def test_fastapi_security_hardening_and_sha256_enforcement(tmp_path: Path) -> No
     app = create_app(checkpoints_dir=ckpts, upstream_dir=upstream)
     client = TestClient(app)
 
-    # 1. Path traversal blocked (F1) and /api returns 404 (F15)
-    for bad_path in ("/..%2fpackage.json", "/%2e%2e/package.json", "/..%2f..%2fbackend%2fmain.py", "/api"):
+    # 1. Path traversal & null-byte paths blocked (R1 F1, R1 F15, R2 F3)
+    for bad_path in (
+        "/..%2fpackage.json",
+        "/%2e%2e/package.json",
+        "/..%2f..%2fbackend%2fmain.py",
+        "/api",
+        "/%00",
+        "/foo%00bar",
+    ):
         resp = client.get(bad_path)
         assert resp.status_code == 404, f"{bad_path} returned {resp.status_code}"
+
+    # 1b. Oversized upload returns clean 400 without misleading truncated "(10.00 MB)" (R2 F7)
+    oversized_resp = client.post(
+        "/api/inspect",
+        files={"file": ("huge.jpg", b"x" * (MAX_FILE_SIZE_BYTES + 2048), "image/jpeg")},
+        data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.50", "overlay_alpha": "0.55"},
+    )
+    assert oversized_resp.status_code == 400
+    assert "(10.00 MB)" not in oversized_resp.json()["detail"]
 
     # 2. /api/status hides host paths (F8) and flags tampered SHA-256 (F4)
     st = client.get("/api/status").json()

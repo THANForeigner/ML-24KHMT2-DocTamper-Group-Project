@@ -11,6 +11,7 @@ import {
 } from "../components/Icons";
 import { ScrollableBox } from "../components/ScrollableBox";
 import {
+  applyClientValidationError,
   applySelectCheckpoint,
   applySelectFile,
   applySetOverlayAlpha,
@@ -28,9 +29,11 @@ import type { CheckpointStatus, InspectionResult, SystemStatus } from "../types"
 
 interface InspectPageProps {
   status: SystemStatus | null;
+  statusError?: string | null;
   selectedCheckpointId: string;
   onSelectCheckpointId: (id: string) => void;
   onRefreshStatus: () => void;
+  onRetryStatus?: () => void;
 }
 
 type ViewerMode = "overlay" | "heatmap" | "mask" | "compare";
@@ -97,9 +100,11 @@ function downloadJsonReport(result: InspectionResult) {
 
 export function InspectPage({
   status,
+  statusError,
   selectedCheckpointId,
   onSelectCheckpointId,
   onRefreshStatus,
+  onRetryStatus,
 }: InspectPageProps) {
   const checkpoints = status?.checkpoints ?? [];
   const activeCkpt: CheckpointStatus | undefined = useMemo(
@@ -201,7 +206,7 @@ export function InspectPage({
     if (!validExt || (chosen.type !== "" && !validMime)) {
       resetFileInput();
       setMachine((prev) =>
-        applySubmitValidationError(
+        applyClientValidationError(
           prev,
           "Định dạng không hỗ trợ. Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP.",
         ),
@@ -211,7 +216,7 @@ export function InspectPage({
     if (chosen.size > maxBytes) {
       resetFileInput();
       setMachine((prev) =>
-        applySubmitValidationError(
+        applyClientValidationError(
           prev,
           `Tệp vượt quá giới hạn ${maxMb} MB (${formatBytes(chosen.size)}).`,
         ),
@@ -225,13 +230,16 @@ export function InspectPage({
   }
 
   async function handleRunInspection() {
-    if (!file || !canSubmit) {
+    if (!file) {
       setMachine((prev) =>
-        applySubmitValidationError(
+        applyClientValidationError(
           prev,
           "Vui lòng chọn một ảnh tài liệu trước khi chạy kiểm định.",
         ),
       );
+      return;
+    }
+    if (!canSubmit) {
       return;
     }
 
@@ -251,7 +259,7 @@ export function InspectPage({
         overlayAlpha: submittedOverlayAlpha,
         signal: controller.signal,
       });
-      if (controller.signal.aborted) return;
+      if (abortControllerRef.current !== controller || controller.signal.aborted) return;
       setMachine((prev) => {
         if (!prev.submitting || !prev.pendingSignature) return prev;
         return applySubmitSuccess(
@@ -267,6 +275,7 @@ export function InspectPage({
       onRefreshStatus();
     } catch (err) {
       if (
+        abortControllerRef.current !== controller ||
         controller.signal.aborted ||
         (err instanceof DOMException && err.name === "AbortError")
       ) {
@@ -351,6 +360,16 @@ export function InspectPage({
     return items;
   }, [status, activeCkpt]);
 
+  const hasStatusHashMismatch = Boolean(
+    (activeCkpt?.checkpoint_present && activeCkpt.sha256_verified === false) ||
+      Object.values(status?.runtime.backbones ?? {}).some(
+        (b) => b.present && b.sha256_verified === false,
+      ),
+  );
+  const hasReqHashMismatch = Boolean(
+    machine.missingReqs?.some((req) => req.includes("SHA-256")),
+  );
+
   return (
     <div className="fade-in">
       <header className="page-header stagger-1">
@@ -374,9 +393,17 @@ export function InspectPage({
           <div className="field">
             <label htmlFor="checkpoint-select">
               <span>Checkpoint mô hình</span>
-              {activeCkpt && (
+              {activeCkpt ? (
                 <span className={`badge ${activeCkpt.ready ? "badge-ready" : "badge-missing"}`}>
-                  {activeCkpt.ready ? "Sẵn sàng" : "Chưa có weights"}
+                  {activeCkpt.ready
+                    ? "Sẵn sàng"
+                    : hasStatusHashMismatch
+                      ? "Sai SHA-256"
+                      : "Chưa có weights"}
+                </span>
+              ) : (
+                <span className="badge badge-missing">
+                  {statusError ? "Mất kết nối API" : "Đang kiểm tra"}
                 </span>
               )}
             </label>
@@ -384,13 +411,22 @@ export function InspectPage({
               id="checkpoint-select"
               className="select-input"
               value={selectedCheckpointId}
+              disabled={checkpoints.length === 0}
               onChange={(e) => onSelectCheckpointId(e.target.value)}
             >
-              {checkpoints.map((ckpt) => (
-                <option key={ckpt.id} value={ckpt.id}>
-                  {ckpt.name} ({ckpt.filename})
+              {checkpoints.length === 0 ? (
+                <option value={selectedCheckpointId} disabled>
+                  {statusError
+                    ? "Không tải được danh sách checkpoint"
+                    : "Đang tải danh sách checkpoint..."}
                 </option>
-              ))}
+              ) : (
+                checkpoints.map((ckpt) => (
+                  <option key={ckpt.id} value={ckpt.id}>
+                    {ckpt.name} ({ckpt.filename})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
@@ -576,7 +612,7 @@ export function InspectPage({
             <div className="callout callout-danger" role="alert">
               <strong>Không thể hoàn tất kiểm định:</strong> {machine.errorMsg}
               {machine.missingReqs && machine.missingReqs.length > 0 && (
-                !result && activeCkpt && !activeCkpt.ready ? (
+                !result && activeCkpt && !activeCkpt.ready && !hasReqHashMismatch ? (
                   <p style={{ marginTop: "0.35rem", fontSize: "0.84rem" }}>
                     Còn thiếu <strong>{machine.missingReqs.length} thành phần</strong> — xem bảng trạng
                     thái trực tiếp và lệnh cài đặt ngay bên dưới.
@@ -765,10 +801,40 @@ export function InspectPage({
             </div>
           ) : (
             <div className="panel-stack">
-              {activeCkpt && !activeCkpt.ready ? (
+              {!status || !activeCkpt ? (
+                statusError ? (
+                  <div className="callout callout-danger" role="alert">
+                    <strong>Không thể kiểm tra trạng thái mô hình DTD</strong>
+                    <p style={{ marginTop: "0.35rem" }}>{statusError}</p>
+                    {onRetryStatus && (
+                      <div style={{ marginTop: "0.75rem" }}>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-sm"
+                          onClick={onRetryStatus}
+                        >
+                          Thử kết nối lại
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="callout" aria-busy="true">
+                    <strong>Đang kiểm tra trạng thái mô hình DTD...</strong>
+                    <p style={{ marginTop: "0.35rem" }}>
+                      Hệ thống đang truy vấn danh sách checkpoint và thành phần suy luận từ máy chủ
+                      FastAPI.
+                    </p>
+                  </div>
+                )
+              ) : !activeCkpt.ready ? (
                 <div className="callout callout-warn">
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-                    <strong>Chưa nạp trọng số DTD</strong>
+                    <strong>
+                      {hasStatusHashMismatch
+                        ? "Trọng số DTD không khớp SHA-256"
+                        : "Chưa nạp trọng số DTD"}
+                    </strong>
                     <button
                       type="button"
                       className="btn btn-secondary btn-sm"
@@ -779,8 +845,9 @@ export function InspectPage({
                     </button>
                   </div>
                   <p style={{ marginTop: "0.4rem" }}>
-                    Hệ thống giữ nguyên tắc không tạo mặt nạ giả lập khi thiếu trọng số thật. Bảng
-                    dưới liệt kê trạng thái trực tiếp các thành phần cần thiết cho{" "}
+                    {hasStatusHashMismatch
+                      ? "Phát hiện tệp trọng số trên đĩa không khớp mã băm SHA-256 dự kiến; hệ thống từ chối nạp để đảm bảo an toàn. Kiểm tra chi tiết trạng thái bên dưới cho "
+                      : "Hệ thống giữ nguyên tắc không tạo mặt nạ giả lập khi thiếu trọng số thật. Bảng dưới liệt kê trạng thái trực tiếp các thành phần cần thiết cho "}
                     <strong>{activeCkpt.name}</strong>:
                   </p>
 
@@ -824,7 +891,10 @@ export function InspectPage({
                 </div>
                 <div className="meta-item">
                   <span>Thiết bị suy luận</span>
-                  <strong>{status?.runtime.device.toUpperCase() ?? "Đang kiểm tra..."}</strong>
+                  <strong>
+                    {status?.runtime.device.toUpperCase() ??
+                      (statusError ? "Không khả dụng" : "Đang kiểm tra...")}
+                  </strong>
                 </div>
               </div>
             </div>

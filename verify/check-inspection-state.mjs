@@ -5,6 +5,7 @@ import {
   ALPHA_MIN,
   THRESHOLD_MAX,
   THRESHOLD_MIN,
+  applyClientValidationError,
   applySelectCheckpoint,
   applySelectFile,
   applySetOverlayAlpha,
@@ -71,6 +72,15 @@ function assertHelperContracts() {
   const aborted = applySubmitAbort(clearedInflight);
   if (aborted.submitting || aborted.pendingSignature !== null || aborted.pendingCheckpointReady) {
     throw new Error('applySubmitAbort must clear submitting and pending fields');
+  }
+  // 4) Client-side validation error during in-flight submit must preserve submitting and pendingSignature (R2 F1).
+  const badDropInflight = applyClientValidationError(inflight, 'bad_drop');
+  if (
+    !badDropInflight.submitting
+    || badDropInflight.pendingSignature?.checkpointId !== 'vn'
+    || badDropInflight.errorMsg !== 'bad_drop'
+  ) {
+    throw new Error('applyClientValidationError must not clear submitting or pendingSignature while in flight');
   }
   if (clampNumber(Number.NaN, 0.1, 0.9) !== 0.1) throw new Error('clampNumber(NaN) failed');
   if (clampNumber(-0.5, 0.1, 0.9) !== 0.1) throw new Error('clampNumber(-0.5) failed');
@@ -218,6 +228,19 @@ const model = {
         (_before, after) => after.pendingSignature === null || 'abortSubmit must clear pendingSignature',
         (_before, after) => after.pendingCheckpointReady === false || 'abortSubmit must clear pendingCheckpointReady',
         (before, after) => JSON.stringify(after.result) === JSON.stringify(before.result) || 'abortSubmit must preserve prior result',
+      ],
+    },
+    {
+      name: 'clientValidationError',
+      pre: () => true,
+      apply: (s) => applyClientValidationError(s, 'bad_drop'),
+      post: [
+        (before, after) => after.submitting === before.submitting || 'clientValidationError must preserve submitting',
+        (before, after) => JSON.stringify(after.pendingSignature) === JSON.stringify(before.pendingSignature) || 'clientValidationError must preserve pendingSignature',
+        (before, after) => after.pendingCheckpointReady === before.pendingCheckpointReady || 'clientValidationError must preserve pendingCheckpointReady',
+        (_before, after) => after.errorMsg === 'bad_drop' || 'clientValidationError must set errorMsg',
+        (_before, after) => after.missingReqs === null || 'clientValidationError must clear missingReqs',
+        (before, after) => JSON.stringify(after.result) === JSON.stringify(before.result) || 'clientValidationError must preserve prior result',
       ],
     },
     {

@@ -68,8 +68,21 @@ export async function runInspection(params: {
   if (!res.ok) {
     let detail = "Yêu cầu kiểm định thất bại.";
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string" && body.detail.trim()) {
+        detail = body.detail;
+      } else if (Array.isArray(body.detail)) {
+        const msgs = body.detail
+          .map((item) =>
+            item && typeof item === "object" && "msg" in item && typeof item.msg === "string"
+              ? item.msg
+              : null,
+          )
+          .filter((msg): msg is string => Boolean(msg));
+        if (msgs.length > 0) {
+          detail = msgs.join("; ");
+        }
+      }
     } catch {
       // ignore non-JSON body
     }
