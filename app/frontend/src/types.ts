@@ -50,6 +50,8 @@ export interface SystemStatus {
         present: boolean;
         path: string;
         expected_sha256: string;
+        sha256?: string | null;
+        sha256_verified?: boolean | null;
         description: string;
       }
     >;
@@ -63,6 +65,10 @@ export interface SystemStatus {
     max_dimension: number;
     tile_size: number;
     tile_stride: number;
+    threshold_min?: number;
+    threshold_max?: number;
+    overlay_alpha_min?: number;
+    overlay_alpha_max?: number;
   };
   telemetry: {
     runs_recorded: number;

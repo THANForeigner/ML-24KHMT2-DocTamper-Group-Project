@@ -19,6 +19,8 @@ export interface InspectionMachineState {
   overlayAlpha: number;
   checkpointReady: boolean;
   submitting: boolean;
+  pendingSignature: SubmittedSignature | null;
+  pendingCheckpointReady: boolean;
   result: InspectionResult | null;
   submittedSignature: SubmittedSignature | null;
   errorMsg: string | null;
@@ -41,6 +43,8 @@ export function createInitialInspectionState(
     overlayAlpha: 0.55,
     checkpointReady,
     submitting: false,
+    pendingSignature: null,
+    pendingCheckpointReady: false,
     result: null,
     submittedSignature: null,
     errorMsg: null,
@@ -116,6 +120,13 @@ export function applySubmitStart(
   return {
     ...state,
     submitting: true,
+    pendingSignature: {
+      fileKey: state.fileKey!,
+      checkpointId: state.checkpointId,
+      threshold: state.threshold,
+      overlayAlpha: state.overlayAlpha,
+    },
+    pendingCheckpointReady: state.checkpointReady,
     errorMsg: null,
     missingReqs: null,
   };
@@ -125,25 +136,19 @@ export function applySubmitSuccess(
   state: InspectionMachineState,
   result: InspectionResult,
 ): InspectionMachineState {
-  if (!state.submitting) {
+  if (!state.submitting || !state.pendingSignature) {
     throw new Error("Cannot resolve success when not submitting.");
   }
-  if (!state.checkpointReady) {
+  if (!state.pendingCheckpointReady) {
     throw new Error("Refused fabricated result: checkpoint is not ready.");
-  }
-  if (state.fileKey === null) {
-    throw new Error("Cannot resolve success without a selected file.");
   }
   return {
     ...state,
     submitting: false,
+    pendingSignature: null,
+    pendingCheckpointReady: false,
     result,
-    submittedSignature: {
-      fileKey: state.fileKey,
-      checkpointId: state.checkpointId,
-      threshold: state.threshold,
-      overlayAlpha: state.overlayAlpha,
-    },
+    submittedSignature: { ...state.pendingSignature },
     errorMsg: null,
     missingReqs: null,
   };
@@ -160,8 +165,24 @@ export function applySubmitNotReady(
   return {
     ...state,
     submitting: false,
+    pendingSignature: null,
+    pendingCheckpointReady: false,
     errorMsg: detail,
     missingReqs: [...missingReqs],
+  };
+}
+
+export function applySubmitAbort(
+  state: InspectionMachineState,
+): InspectionMachineState {
+  if (!state.submitting) {
+    return state;
+  }
+  return {
+    ...state,
+    submitting: false,
+    pendingSignature: null,
+    pendingCheckpointReady: false,
   };
 }
 
@@ -172,6 +193,8 @@ export function applySubmitValidationError(
   return {
     ...state,
     submitting: false,
+    pendingSignature: null,
+    pendingCheckpointReady: false,
     errorMsg: detail,
     missingReqs: null,
   };

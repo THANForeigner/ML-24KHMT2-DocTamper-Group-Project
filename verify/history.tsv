@@ -33,3 +33,18 @@ ts	id	event	commit	hash	note	result
 2026-12-04T05:25:09Z	tiling-and-validation	run	877bdba	366b7d65a53d17b8	exit 0, 0.4 s	holds
 2026-12-04T05:25:10Z	frontend-backend-seam	run	877bdba	c1aa0f6b13308d81	exit 0, 0.4 s	holds
 2026-12-04T05:25:43Z	inspection-state-machine	mutate	877bdba	4acabf3f611699ac	killed 59, survived 7, invalid 0. 66 planted. Report in verify/mutation/inspection-state-machine.txt	killed 59 of 66
+2026-12-04T07:21:26Z	waived-app-frontend-src-components-errorboundary-tsx	waive	37c2a67		Pure UI React ErrorBoundary fallback presentation; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T07:21:26Z	inspection-state-machine	run	37c2a67	65efa4c56accb14d	exit 0, 3.2 s	holds
+2026-12-04T07:21:29Z	inspection-liveness	run	37c2a67	65efa4c56accb14d	exit 0, 3.4 s	holds
+2026-12-04T07:21:32Z	tiling-and-validation	run	37c2a67	2c64a36bfc669efb	exit 0, 0.4 s	holds
+2026-12-04T07:21:33Z	frontend-backend-seam	run	37c2a67	568141185a91e2b0	exit 0, 0.4 s	holds
+2026-12-04T07:21:33Z	inspection-state-machine	sync	37c2a67	65efa4c56accb14d	Added pendingSignature, pendingCheckpointReady, and applySubmitAbort to prevent in-flight clear crash and in-flight stale suppression	holds
+2026-12-04T07:21:34Z	inspection-liveness	sync	37c2a67	65efa4c56accb14d	Updated liveness precondition for pendingSignature/pendingCheckpointReady	holds
+2026-12-04T07:21:34Z	tiling-and-validation	sync	37c2a67	2c64a36bfc669efb	Hardened app/backend/main.py with SPA path traversal guard, fast header preflight, SHA-256 verification, threadpool+lock, repo-relative paths, and aligned bounds	holds
+2026-12-04T07:21:34Z	frontend-backend-seam	sync	37c2a67	568141185a91e2b0	Aligned backend slider bounds [0.10..0.90]/[0.20..0.85] with frontend and added live backend bound enforcement checks	holds
+2026-12-04T07:22:05Z	tiling-and-validation	amend	37c2a67	2c64a36bfc669efb	was {"property":"Every image length in [32..4096] is covered pixel-for-pixel by 512x512 tiles within bounds, invalid uploads fail with HTTP 400 before model loading, and missing weights return honest HTTP 503 with zero fake mask","covers":"src/doctamper/preprocessing.py,src/doctamper/config.py,src/doctamper/model.py,src/doctamper/inference.py,src/doctamper/experiments.py,app/backend/main.py","command":".venv/bin/python verify/check_preprocessing.py","level":"exhaustive"} evidence: Use portable .venv/bin/python with python3 fallback instead of hardcoded host path (F13)	unchecked
+2026-12-04T07:22:39Z	tiling-and-validation	mutate	37c2a67	2c64a36bfc669efb	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/tiling-and-validation.txt	killed 5 of 5
+2026-12-04T07:22:39Z	inspection-state-machine	run	37c2a67	65efa4c56accb14d	exit 0, 3.3 s	holds
+2026-12-04T07:22:42Z	inspection-liveness	run	37c2a67	65efa4c56accb14d	exit 0, 3.4 s	holds
+2026-12-04T07:22:46Z	tiling-and-validation	run	37c2a67	2c64a36bfc669efb	exit 0, 0.5 s	holds
+2026-12-04T07:22:46Z	frontend-backend-seam	run	37c2a67	568141185a91e2b0	exit 0, 0.4 s	holds

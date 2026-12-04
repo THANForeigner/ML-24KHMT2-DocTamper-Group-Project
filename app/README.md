@@ -55,7 +55,7 @@ cd app/frontend
 npm install
 npm run build
 cd ../..
-uvicorn app.backend.main:app --host 0.0.0.0 --port 8000
+uvicorn app.backend.main:app --host 127.0.0.1 --port 8000
 ```
 
 ### 3. Bật suy luận thật với checkpoint DTD

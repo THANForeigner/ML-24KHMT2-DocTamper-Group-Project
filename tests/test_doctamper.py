@@ -241,3 +241,80 @@ def test_fastapi_active_inference_seam_and_telemetry(
     status_after = client.get("/api/status").json()
     assert status_after["telemetry"]["runs_recorded"] == 1
     assert status_after["telemetry"]["avg_total_ms"] is not None
+
+
+def test_fastapi_security_hardening_and_sha256_enforcement(tmp_path: Path) -> None:
+    """Verify path-traversal blocking, /api 404, relative paths, fast header rejection, and SHA-256 gate."""
+    ckpts = tmp_path / "ckpts"
+    ckpts.mkdir()
+    upstream = tmp_path / "upstream"
+    (upstream / "models").mkdir(parents=True)
+    (upstream / "models" / "dtd.py").write_text("# stub")
+
+    # Tampered checkpoint and backbones must fail SHA-256 verification and never become ready
+    (ckpts / "dtd_doctamper.pth").write_bytes(b"tampered-checkpoint")
+    (ckpts / "vph_imagenet.pt").write_bytes(b"tampered-vph")
+    (ckpts / "swin_imagenet.pt").write_bytes(b"tampered-swin")
+
+    app = create_app(checkpoints_dir=ckpts, upstream_dir=upstream)
+    client = TestClient(app)
+
+    # 1. Path traversal blocked (F1) and /api returns 404 (F15)
+    for bad_path in ("/..%2fpackage.json", "/%2e%2e/package.json", "/..%2f..%2fbackend%2fmain.py", "/api"):
+        resp = client.get(bad_path)
+        assert resp.status_code == 404, f"{bad_path} returned {resp.status_code}"
+
+    # 2. /api/status hides host paths (F8) and flags tampered SHA-256 (F4)
+    st = client.get("/api/status").json()
+    assert str(tmp_path) not in json.dumps(st)
+    assert st["runtime"]["checkpoints_dir"] == "checkpoints/"
+    assert st["runtime"]["upstream_dir"] == "external/DocTamper"
+    assert st["runtime"]["backbones"]["vph_imagenet.pt"]["sha256_verified"] is False
+    pretrained = next(c for c in st["checkpoints"] if c["id"] == "dtd_pretrained")
+    assert pretrained["ready"] is False
+    assert pretrained["sha256_verified"] is False
+    assert any("SHA-256" in m for m in pretrained["missing_requirements"])
+
+    # 3. /api/inspect refuses tampered weights with HTTP 503 before torch.load (F4)
+    jpg_bytes = _make_image_bytes(128, 128, "JPEG")
+    tampered_resp = client.post(
+        "/api/inspect",
+        files={"file": ("sample.jpg", jpg_bytes, "image/jpeg")},
+        data={"checkpoint_id": "dtd_pretrained", "threshold": "0.50", "overlay_alpha": "0.55"},
+    )
+    assert tampered_resp.status_code == 503
+    assert any("SHA-256" in m for m in tampered_resp.json()["missing_requirements"])
+
+    # 4. Aligned slider bounds [0.10, 0.90] and [0.20, 0.85] (F15)
+    assert (
+        client.post(
+            "/api/inspect",
+            files={"file": ("sample.jpg", jpg_bytes, "image/jpeg")},
+            data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.09", "overlay_alpha": "0.55"},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/inspect",
+            files={"file": ("sample.jpg", jpg_bytes, "image/jpeg")},
+            data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.50", "overlay_alpha": "0.86"},
+        ).status_code
+        == 400
+    )
+
+    # 5. Oversized 9000x9000 PNG rejected fast from header without full pixel decode (F6)
+    import time
+
+    big_buf = BytesIO()
+    Image.new("L", (9000, 9000), 255).save(big_buf, format="PNG")
+    t0 = time.perf_counter()
+    big_resp = client.post(
+        "/api/inspect",
+        files={"file": ("huge.png", big_buf.getvalue(), "image/png")},
+        data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.50", "overlay_alpha": "0.55"},
+    )
+    elapsed_ms = (time.perf_counter() - t0) * 1000
+    assert big_resp.status_code == 400
+    assert "9000" in big_resp.json()["detail"]
+    assert elapsed_ms < 100, f"Expected fast header rejection, took {elapsed_ms:.1f} ms"

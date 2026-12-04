@@ -10,18 +10,41 @@ import type { ExperimentsData, SystemStatus } from "../types";
 interface ExperimentsPageProps {
   experiments: ExperimentsData | null;
   status: SystemStatus | null;
+  loadError?: string | null;
+  onRetry?: () => void;
 }
 
 type MetricKey = "f1" | "iou" | "recall" | "precision";
 type ReproTab = "table3" | "table5" | "table7";
 type TableDensity = "comfortable" | "compact";
 
-export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
+export function ExperimentsPage({
+  experiments,
+  status,
+  loadError,
+  onRetry,
+}: ExperimentsPageProps) {
   const [metric, setMetric] = useState<MetricKey>("f1");
   const [reproTab, setReproTab] = useState<ReproTab>("table3");
   const [density, setDensity] = useState<TableDensity>("comfortable");
 
   if (!experiments) {
+    if (loadError) {
+      return (
+        <div className="panel panel-stack" role="alert" aria-busy="false">
+          <span className="eyebrow">Bảng đối chiếu / 02</span>
+          <h2>Không thể tải dữ liệu thực nghiệm</h2>
+          <p className="lead">{loadError}</p>
+          {onRetry && (
+            <div>
+              <button type="button" className="btn btn-primary" onClick={onRetry}>
+                Thử tải lại dữ liệu
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="panel panel-stack" aria-busy="true" aria-label="Đang tải dữ liệu thực nghiệm">
         <div className="skeleton-line" style={{ width: "35%" }} />

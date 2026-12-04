@@ -1,4 +1,4 @@
-$ /home/faze01/ML-24KHMT2-DocTamper-Group-Project/.venv/bin/python verify/check_preprocessing.py
+$ sh -c "PY=.venv/bin/python; [ -x \"\$PY\" ] || PY=python3; exec \"\$PY\" verify/check_preprocessing.py"
 mutate tiling-and-validation
 files src/doctamper/preprocessing.py, src/doctamper/model.py, app/backend/main.py
 planted 5 edits from the list you wrote.
@@ -17,4 +17,4 @@ every defect
   killed    src/doctamper/preprocessing.py:55  edit: Weaken 10 MB upload limit guard. exit 1
   killed    src/doctamper/preprocessing.py:95  edit: Disable 32px minimum dimension guard. exit 1
   killed    src/doctamper/model.py:203  edit: Bypass honest checkpoint readiness guard in load_dtd_model. exit 1
-  killed    app/backend/main.py:161  edit: Break HTTP 400 error mapping for invalid uploads. exit 1
+  killed    app/backend/main.py:376  edit: Break HTTP 400 error mapping for invalid uploads. exit 1

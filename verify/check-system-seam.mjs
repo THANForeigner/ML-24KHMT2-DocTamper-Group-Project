@@ -15,9 +15,7 @@ import {
   createInitialInspectionState,
 } from '../app/frontend/src/state/inspectionState.ts';
 
-const PYTHON_BIN = existsSync('.venv/bin/python')
-  ? '.venv/bin/python'
-  : '/home/faze01/ML-24KHMT2-DocTamper-Group-Project/.venv/bin/python';
+const PYTHON_BIN = existsSync('.venv/bin/python') ? '.venv/bin/python' : 'python3';
 
 const pyProbe = `
 import json, sys
@@ -32,7 +30,7 @@ sys.path.insert(0, str(root / "src"))
 sys.path.insert(0, str(root))
 
 from doctamper.preprocessing import compute_tile_origins
-from app.backend.main import create_app
+from app.backend.main import ALPHA_MAX, ALPHA_MIN, THRESHOLD_MAX, THRESHOLD_MIN, create_app
 
 lengths = [32, 256, 512, 513, 700, 900, 1024, 2048, 4096]
 tiles = {str(L): compute_tile_origins(max(L, 512), 512, 384) for L in lengths}
@@ -46,11 +44,30 @@ bad = client.post("/api/inspect", files={"file": ("bad.pdf", b"%PDF", "applicati
 
 buf = BytesIO()
 Image.fromarray(np.full((64, 64, 3), 200, dtype=np.uint8), mode="RGB").save(buf, format="JPEG")
-unready = client.post("/api/inspect", files={"file": ("ok.jpg", buf.getvalue(), "image/jpeg")}, data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.5", "overlay_alpha": "0.55"})
+jpg = buf.getvalue()
+unready = client.post("/api/inspect", files={"file": ("ok.jpg", jpg, "image/jpeg")}, data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.5", "overlay_alpha": "0.55"})
+bad_thr_low = client.post("/api/inspect", files={"file": ("ok.jpg", jpg, "image/jpeg")}, data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.09", "overlay_alpha": "0.55"})
+bad_thr_high = client.post("/api/inspect", files={"file": ("ok.jpg", jpg, "image/jpeg")}, data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.91", "overlay_alpha": "0.55"})
+bad_alpha_low = client.post("/api/inspect", files={"file": ("ok.jpg", jpg, "image/jpeg")}, data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.50", "overlay_alpha": "0.19"})
+bad_alpha_high = client.post("/api/inspect", files={"file": ("ok.jpg", jpg, "image/jpeg")}, data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.50", "overlay_alpha": "0.86"})
+ok_bounds = client.post("/api/inspect", files={"file": ("ok.jpg", jpg, "image/jpeg")}, data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.10", "overlay_alpha": "0.85"})
 
 print(json.dumps({
     "tiles": tiles,
     "ready_checkpoints": status["ready_checkpoints"],
+    "bounds": {
+        "threshold_min": THRESHOLD_MIN,
+        "threshold_max": THRESHOLD_MAX,
+        "alpha_min": ALPHA_MIN,
+        "alpha_max": ALPHA_MAX,
+    },
+    "bound_statuses": {
+        "thr_low": bad_thr_low.status_code,
+        "thr_high": bad_thr_high.status_code,
+        "alpha_low": bad_alpha_low.status_code,
+        "alpha_high": bad_alpha_high.status_code,
+        "in_bounds": ok_bounds.status_code,
+    },
     "bad_status": bad.status_code,
     "bad_detail": bad.json().get("detail", ""),
     "unready_status": unready.status_code,
@@ -71,8 +88,22 @@ for (const [lenStr, pyOrigins] of Object.entries(py.tiles)) {
 }
 
 // 2. Slider contract bounds match backend FastAPI Form bounds [0.1, 0.9] and [0.2, 0.85]
-if (THRESHOLD_MIN !== 0.1 || THRESHOLD_MAX !== 0.9 || ALPHA_MIN !== 0.2 || ALPHA_MAX !== 0.85) {
-  throw new Error('Frontend slider bounds drifted from backend contract');
+if (
+  THRESHOLD_MIN !== py.bounds.threshold_min
+  || THRESHOLD_MAX !== py.bounds.threshold_max
+  || ALPHA_MIN !== py.bounds.alpha_min
+  || ALPHA_MAX !== py.bounds.alpha_max
+) {
+  throw new Error(`Frontend slider bounds drifted from backend constants: ${JSON.stringify(py.bounds)}`);
+}
+if (
+  py.bound_statuses.thr_low !== 400
+  || py.bound_statuses.thr_high !== 400
+  || py.bound_statuses.alpha_low !== 400
+  || py.bound_statuses.alpha_high !== 400
+  || py.bound_statuses.in_bounds !== 503
+) {
+  throw new Error(`Backend slider bound enforcement failed: ${JSON.stringify(py.bound_statuses)}`);
 }
 
 // 3. End-to-end state machine transitions driven by real FastAPI HTTP 400 and HTTP 503 responses

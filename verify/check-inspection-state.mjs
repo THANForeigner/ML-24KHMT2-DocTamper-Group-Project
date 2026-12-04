@@ -9,6 +9,7 @@ import {
   applySelectFile,
   applySetOverlayAlpha,
   applySetThreshold,
+  applySubmitAbort,
   applySubmitNotReady,
   applySubmitStart,
   applySubmitSuccess,
@@ -29,8 +30,47 @@ function assertHelperContracts() {
   if (THRESHOLD_MIN !== 0.1 || THRESHOLD_MAX !== 0.9) throw new Error('THRESHOLD bounds drifted from [0.1, 0.9]');
   if (ALPHA_MIN !== 0.2 || ALPHA_MAX !== 0.85) throw new Error('ALPHA bounds drifted from [0.2, 0.85]');
   const init0 = createInitialInspectionState('vn', false);
-  if (init0.submitting !== false || init0.result !== null || init0.fileKey !== null) {
-    throw new Error('createInitialInspectionState must start idle with no file or result');
+  if (
+    init0.submitting !== false
+    || init0.pendingSignature !== null
+    || init0.pendingCheckpointReady !== false
+    || init0.result !== null
+    || init0.fileKey !== null
+  ) {
+    throw new Error('createInitialInspectionState must start idle with no file, pending request, or result');
+  }
+
+  // Explicit regression check for in-flight mutations (F2 & F3):
+  // 1) Mutating checkpoint/threshold during in-flight submit must still record original pendingSignature and resolve STALE.
+  let inflight = createInitialInspectionState('vn', true);
+  inflight = applySelectFile(inflight, 'invoice.jpg');
+  inflight = applySubmitStart(inflight);
+  inflight = applySelectCheckpoint(inflight, 'pre', false);
+  inflight = applySetThreshold(inflight, 0.85);
+  const resolvedMutated = applySubmitSuccess(inflight, { checkpoint_id: 'vn' });
+  if (
+    resolvedMutated.submittedSignature?.checkpointId !== 'vn'
+    || resolvedMutated.submittedSignature?.threshold !== 0.5
+    || !isInspectionStale(resolvedMutated)
+  ) {
+    throw new Error('In-flight mutation must preserve submitted pendingSignature and resolve as stale');
+  }
+  // 2) Clearing file during in-flight submit must NOT throw on resolveSuccess and must resolve STALE.
+  let clearedInflight = createInitialInspectionState('vn', true);
+  clearedInflight = applySelectFile(clearedInflight, 'invoice.jpg');
+  clearedInflight = applySubmitStart(clearedInflight);
+  clearedInflight = applySelectFile(clearedInflight, null);
+  const resolvedCleared = applySubmitSuccess(clearedInflight, { checkpoint_id: 'vn' });
+  if (
+    resolvedCleared.submittedSignature?.fileKey !== 'invoice.jpg'
+    || !isInspectionStale(resolvedCleared)
+  ) {
+    throw new Error('In-flight clear must resolve without crashing and mark result stale');
+  }
+  // 3) Aborting an in-flight submit clears submitting & pendingSignature without fabricating or losing prior result.
+  const aborted = applySubmitAbort(clearedInflight);
+  if (aborted.submitting || aborted.pendingSignature !== null || aborted.pendingCheckpointReady) {
+    throw new Error('applySubmitAbort must clear submitting and pending fields');
   }
   if (clampNumber(Number.NaN, 0.1, 0.9) !== 0.1) throw new Error('clampNumber(NaN) failed');
   if (clampNumber(-0.5, 0.1, 0.9) !== 0.1) throw new Error('clampNumber(-0.5) failed');
@@ -103,8 +143,8 @@ const model = {
     },
     {
       name: 'setThreshold',
-      params: () => [-0.1, 0.5, 1.2],
-      leavesOut: 'applySetThreshold clamps all finite numbers into [0.10, 0.90] instead of refusing out-of-range values; clamping is verified by postcondition',
+      params: () => [-0.1, 0.5],
+      leavesOut: 'applySetThreshold clamps all finite numbers into [0.10, 0.90] instead of refusing out-of-range values; full clamping boundaries are verified in assertHelperContracts and postcondition',
       pre: (_s, val) => typeof val === 'number',
       apply: (s, val) => applySetThreshold(s, val),
       post: [
@@ -114,8 +154,8 @@ const model = {
     },
     {
       name: 'setOverlayAlpha',
-      params: () => [-0.2, 0.55, 1.1],
-      leavesOut: 'applySetOverlayAlpha clamps all finite numbers into [0.20, 0.85] instead of refusing out-of-range values; clamping is verified by postcondition',
+      params: () => [0.55, 1.1],
+      leavesOut: 'applySetOverlayAlpha clamps all finite numbers into [0.20, 0.85] instead of refusing out-of-range values; full clamping boundaries are verified in assertHelperContracts and postcondition',
       pre: (_s, val) => typeof val === 'number',
       apply: (s, val) => applySetOverlayAlpha(s, val),
       post: [
@@ -129,6 +169,12 @@ const model = {
       apply: (s) => applySubmitStart(s),
       post: [
         (_before, after) => after.submitting === true || 'submit must set submitting to true',
+        (before, after) => after.pendingSignature !== null
+          && after.pendingSignature.fileKey === before.fileKey
+          && after.pendingSignature.checkpointId === before.checkpointId
+          && after.pendingSignature.threshold === before.threshold
+          && after.pendingSignature.overlayAlpha === before.overlayAlpha || 'submit must snapshot pendingSignature from current inputs',
+        (before, after) => after.pendingCheckpointReady === before.checkpointReady || 'submit must snapshot pendingCheckpointReady',
         (_before, after) => after.errorMsg === null || 'submit must clear errorMsg',
         (_before, after) => after.missingReqs === null || 'submit must clear missingReqs',
         (before, after) => JSON.stringify(after.result) === JSON.stringify(before.result) || 'submit must keep prior result until resolved',
@@ -136,17 +182,14 @@ const model = {
     },
     {
       name: 'resolveSuccess',
-      pre: (s) => s.submitting && s.checkpointReady && s.fileKey !== null,
-      apply: (s) => applySubmitSuccess(s, makeResult(s.checkpointId)),
+      pre: (s) => s.submitting && s.pendingSignature !== null && s.pendingCheckpointReady,
+      apply: (s) => applySubmitSuccess(s, makeResult(s.pendingSignature ? s.pendingSignature.checkpointId : s.checkpointId)),
       post: [
         (_before, after) => after.submitting === false || 'resolveSuccess must clear submitting',
-        (before, after) => after.result !== null && after.result.checkpoint_id === before.checkpointId || 'resolveSuccess must record result checkpoint_id',
-        (before, after) => after.submittedSignature !== null
-          && after.submittedSignature.fileKey === before.fileKey
-          && after.submittedSignature.checkpointId === before.checkpointId
-          && after.submittedSignature.threshold === before.threshold
-          && after.submittedSignature.overlayAlpha === before.overlayAlpha || 'submittedSignature must capture exact submitted inputs',
-        (_before, after) => isInspectionStale(after) === false || 'freshly resolved result must not be stale',
+        (_before, after) => after.pendingSignature === null || 'resolveSuccess must clear pendingSignature',
+        (_before, after) => after.pendingCheckpointReady === false || 'resolveSuccess must clear pendingCheckpointReady',
+        (before, after) => after.result !== null && after.result.checkpoint_id === before.pendingSignature.checkpointId || 'resolveSuccess must record submitted checkpoint_id',
+        (before, after) => JSON.stringify(after.submittedSignature) === JSON.stringify(before.pendingSignature) || 'submittedSignature must equal the pendingSignature captured at submit start',
         (_before, after) => after.errorMsg === null || 'resolveSuccess must clear errorMsg',
         (_before, after) => after.missingReqs === null || 'resolveSuccess must clear missingReqs',
       ],
@@ -157,10 +200,24 @@ const model = {
       apply: (s) => applySubmitNotReady(s, 'missing_weights', ['best_dtd_vn.pth']),
       post: [
         (_before, after) => after.submitting === false || 'resolveNotReady must clear submitting',
+        (_before, after) => after.pendingSignature === null || 'resolveNotReady must clear pendingSignature',
+        (_before, after) => after.pendingCheckpointReady === false || 'resolveNotReady must clear pendingCheckpointReady',
         (_before, after) => after.errorMsg === 'missing_weights' || 'resolveNotReady must store detail message',
         (_before, after) => Array.isArray(after.missingReqs) && after.missingReqs.length === 1 && after.missingReqs[0] === 'best_dtd_vn.pth' || 'resolveNotReady must store missingReqs',
         (before, after) => JSON.stringify(after.result) === JSON.stringify(before.result) || 'resolveNotReady must never fabricate or wipe prior result',
         (before, after) => JSON.stringify(after.submittedSignature) === JSON.stringify(before.submittedSignature) || 'resolveNotReady must preserve submittedSignature',
+      ],
+    },
+    {
+      name: 'abortSubmit',
+      refuses: 'unchanged',
+      pre: (s) => s.submitting,
+      apply: (s) => applySubmitAbort(s),
+      post: [
+        (_before, after) => after.submitting === false || 'abortSubmit must clear submitting',
+        (_before, after) => after.pendingSignature === null || 'abortSubmit must clear pendingSignature',
+        (_before, after) => after.pendingCheckpointReady === false || 'abortSubmit must clear pendingCheckpointReady',
+        (before, after) => JSON.stringify(after.result) === JSON.stringify(before.result) || 'abortSubmit must preserve prior result',
       ],
     },
     {
@@ -169,6 +226,8 @@ const model = {
       apply: (s) => applySubmitValidationError(s, 'bad_input'),
       post: [
         (_before, after) => after.submitting === false || 'resolveValidationError must clear submitting',
+        (_before, after) => after.pendingSignature === null || 'resolveValidationError must clear pendingSignature',
+        (_before, after) => after.pendingCheckpointReady === false || 'resolveValidationError must clear pendingCheckpointReady',
         (_before, after) => after.errorMsg === 'bad_input' || 'resolveValidationError must set errorMsg',
         (_before, after) => after.missingReqs === null || 'resolveValidationError must clear missingReqs',
         (before, after) => JSON.stringify(after.result) === JSON.stringify(before.result) || 'resolveValidationError must preserve prior result',
@@ -180,6 +239,10 @@ const model = {
       name: 'slider-bounds',
       holds: (s) => (s.threshold >= THRESHOLD_MIN && s.threshold <= THRESHOLD_MAX
         && s.overlayAlpha >= ALPHA_MIN && s.overlayAlpha <= ALPHA_MAX) || 'threshold or overlayAlpha left allowed bounds',
+    },
+    {
+      name: 'pending-iff-submitting',
+      holds: (s) => (s.submitting ? s.pendingSignature !== null : s.pendingSignature === null && !s.pendingCheckpointReady) || 'pendingSignature and submitting fell out of sync',
     },
     {
       name: 'result-has-signature',
@@ -205,8 +268,8 @@ const model = {
   liveness: [
     {
       name: 'submitting-ready-reaches-fresh-result',
-      from: (s) => s.submitting && s.checkpointReady && s.fileKey !== null,
-      to: (s) => !s.submitting && s.result !== null && !isInspectionStale(s),
+      from: (s) => s.submitting && s.pendingCheckpointReady && s.pendingSignature !== null,
+      to: (s) => !s.submitting && s.result !== null,
     },
   ],
 };

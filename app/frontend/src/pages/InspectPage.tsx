@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, runInspection } from "../api";
 import {
   DtdPipelineGraphic,
@@ -15,6 +15,7 @@ import {
   applySelectFile,
   applySetOverlayAlpha,
   applySetThreshold,
+  applySubmitAbort,
   applySubmitNotReady,
   applySubmitStart,
   applySubmitSuccess,
@@ -109,7 +110,10 @@ export function InspectPage({
   const [file, setFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [imageDims, setImageDims] = useState<{ w: number; h: number } | null>(null);
+  const [previewError, setPreviewError] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const [machine, setMachine] = useState(() =>
     createInitialInspectionState(selectedCheckpointId, activeCkpt?.ready ?? false),
@@ -126,6 +130,13 @@ export function InspectPage({
     );
   }, [selectedCheckpointId, activeCkpt?.ready]);
 
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+      abortControllerRef.current = null;
+    };
+  }, []);
+
   const contract = status?.input_contract;
   const maxBytes = contract?.max_file_size_bytes ?? 10 * 1024 * 1024;
   const maxMb = contract?.max_file_size_mb ?? 10;
@@ -134,14 +145,30 @@ export function InspectPage({
     if (!file) {
       setPreviewUrl(null);
       setImageDims(null);
+      setPreviewError(false);
       return;
     }
+    let active = true;
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
+    setImageDims(null);
+    setPreviewError(false);
     const img = new Image();
-    img.onload = () => setImageDims({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onload = () => {
+      if (!active) return;
+      setImageDims({ w: img.naturalWidth, h: img.naturalHeight });
+      setPreviewError(false);
+    };
+    img.onerror = () => {
+      if (!active) return;
+      setImageDims(null);
+      setPreviewError(true);
+    };
     img.src = url;
-    return () => URL.revokeObjectURL(url);
+    return () => {
+      active = false;
+      URL.revokeObjectURL(url);
+    };
   }, [file]);
 
   const isStale = isInspectionStale(machine);
@@ -151,16 +178,28 @@ export function InspectPage({
   const isNonJpeg =
     file !== null && file.type !== "image/jpeg" && !/\.jpe?g$/i.test(file.name);
 
+  function resetFileInput() {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
   function handleChooseFile(chosen: File | null) {
     if (!chosen) {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      resetFileInput();
       setFile(null);
-      setMachine((prev) => applySelectFile(prev, null));
+      setMachine((prev) => applySelectFile(prev.submitting ? applySubmitAbort(prev) : prev, null));
       return;
     }
 
     const validExt = /\.(jpe?g|png|webp)$/i.test(chosen.name);
-    const validMime = ["image/jpeg", "image/png", "image/webp", ""].includes(chosen.type);
-    if (!validExt && !validMime) {
+    const validMime = ["image/jpeg", "image/png", "image/webp"].includes(chosen.type);
+    if (!validExt || (chosen.type !== "" && !validMime)) {
+      resetFileInput();
       setMachine((prev) =>
         applySubmitValidationError(
           prev,
@@ -170,6 +209,7 @@ export function InspectPage({
       return;
     }
     if (chosen.size > maxBytes) {
+      resetFileInput();
       setMachine((prev) =>
         applySubmitValidationError(
           prev,
@@ -195,28 +235,56 @@ export function InspectPage({
       return;
     }
 
+    const submittedCheckpointId = machine.checkpointId;
+    const submittedThreshold = machine.threshold;
+    const submittedOverlayAlpha = machine.overlayAlpha;
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     setMachine((prev) => applySubmitStart(prev));
 
     try {
       const res = await runInspection({
         file,
-        checkpointId: machine.checkpointId,
-        threshold: machine.threshold,
-        overlayAlpha: machine.overlayAlpha,
+        checkpointId: submittedCheckpointId,
+        threshold: submittedThreshold,
+        overlayAlpha: submittedOverlayAlpha,
+        signal: controller.signal,
       });
-      setMachine((prev) =>
-        applySubmitSuccess({ ...prev, checkpointReady: true }, res),
-      );
+      if (controller.signal.aborted) return;
+      setMachine((prev) => {
+        if (!prev.submitting || !prev.pendingSignature) return prev;
+        return applySubmitSuccess(
+          {
+            ...prev,
+            pendingCheckpointReady: true,
+            checkpointReady:
+              prev.checkpointId === res.checkpoint_id ? true : prev.checkpointReady,
+          },
+          res,
+        );
+      });
       onRefreshStatus();
     } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError")
+      ) {
+        return;
+      }
       if (err instanceof ApiError && err.status === 503) {
-        setMachine((prev) =>
-          applySubmitNotReady(
-            { ...prev, checkpointReady: false },
+        setMachine((prev) => {
+          if (!prev.submitting) return prev;
+          return applySubmitNotReady(
+            {
+              ...prev,
+              checkpointReady:
+                prev.checkpointId === submittedCheckpointId ? false : prev.checkpointReady,
+            },
             err.message,
             err.missingRequirements ?? [],
-          ),
-        );
+          );
+        });
       } else if (err instanceof ApiError) {
         setMachine((prev) => applySubmitValidationError(prev, err.message));
       } else {
@@ -226,6 +294,10 @@ export function InspectPage({
             "Không thể gửi yêu cầu kiểm định tới máy chủ FastAPI.",
           ),
         );
+      }
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
       }
     }
   }
@@ -252,17 +324,28 @@ export function InspectPage({
       detail: status.runtime.upstream_dtd_present ? "Đã có models/dtd.py" : "Thiếu repo gốc",
     });
     for (const [bname, binfo] of Object.entries(status.runtime.backbones)) {
+      const hashFailed = binfo.present && binfo.sha256_verified === false;
       items.push({
         label: bname,
-        ok: binfo.present,
-        detail: binfo.present ? "Sẵn sàng" : "Thiếu backbone",
+        ok: binfo.present && !hashFailed,
+        detail: !binfo.present
+          ? "Thiếu backbone"
+          : hashFailed
+            ? "Sai SHA-256"
+            : "Sẵn sàng",
       });
     }
     if (activeCkpt) {
+      const hashFailed =
+        activeCkpt.checkpoint_present && activeCkpt.sha256_verified === false;
       items.push({
         label: activeCkpt.filename,
-        ok: activeCkpt.checkpoint_present,
-        detail: activeCkpt.checkpoint_present ? "Đã có file" : "Thiếu checkpoint",
+        ok: activeCkpt.checkpoint_present && !hashFailed,
+        detail: !activeCkpt.checkpoint_present
+          ? "Thiếu checkpoint"
+          : hashFailed
+            ? "Sai SHA-256"
+            : "Đã có file",
       });
     }
     return items;
@@ -346,6 +429,7 @@ export function InspectPage({
               }}
             >
               <input
+                ref={fileInputRef}
                 id="doc-file-input"
                 type="file"
                 accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
@@ -363,13 +447,33 @@ export function InspectPage({
 
           {previewUrl && file && (
             <div className="panel-stack" style={{ gap: "0.75rem" }}>
-              <div className="preview-box">
-                <img src={previewUrl} alt={`Xem trước tài liệu ${file.name}`} />
-              </div>
+              {previewError ? (
+                <div className="callout callout-danger" role="alert" style={{ fontSize: "0.84rem" }}>
+                  <strong>Không thể hiển thị xem trước ảnh:</strong> Tệp có thể bị hỏng hoặc không
+                  phải dữ liệu ảnh JPG/PNG/WEBP hợp lệ.
+                </div>
+              ) : (
+                <div className="preview-box">
+                  <img
+                    src={previewUrl}
+                    alt={`Xem trước tài liệu ${file.name}`}
+                    onError={() => {
+                      setImageDims(null);
+                      setPreviewError(true);
+                    }}
+                  />
+                </div>
+              )}
               <div className="meta-grid">
                 <div className="meta-item">
                   <span>Kích thước ảnh</span>
-                  <strong>{imageDims ? `${imageDims.w} × ${imageDims.h} px` : "Đang đọc..."}</strong>
+                  <strong>
+                    {imageDims
+                      ? `${imageDims.w} × ${imageDims.h} px`
+                      : previewError
+                        ? "Không giải mã được"
+                        : "Đang đọc..."}
+                  </strong>
                 </div>
                 <div className="meta-item">
                   <span>Dung lượng &amp; định dạng</span>
@@ -551,15 +655,17 @@ export function InspectPage({
                 </div>
 
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
-                    onClick={() => setZoomFull((z) => !z)}
-                    aria-pressed={zoomFull}
-                  >
-                    <IconZoom width={16} height={16} />
-                    <span>{zoomFull ? "Thu vừa khung" : "Phóng 100%"}</span>
-                  </button>
+                  {viewerMode !== "compare" && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={() => setZoomFull((z) => !z)}
+                      aria-pressed={zoomFull}
+                    >
+                      <IconZoom width={16} height={16} />
+                      <span>{zoomFull ? "Thu vừa khung" : "Phóng 100%"}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="btn btn-secondary btn-sm"

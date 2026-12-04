@@ -20,6 +20,19 @@ docs/         Paper, code, and evaluation protocol documentation
 report/       IEEE report sources, figures, and final submission references
 ```
 
+## Run the web app
+
+Build the React frontend and serve the application locally via FastAPI (see [app/README.md](app/README.md) for development proxy mode and DTD weight setup):
+
+```bash
+uv venv .venv && source .venv/bin/activate
+uv pip install -r app/backend/requirements.txt
+cd app/frontend && npm install && npm run build && cd ../..
+.venv/bin/uvicorn app.backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000`. Without local `.pth`/`.pt` weights in `checkpoints/`, `/api/inspect` returns HTTP `503` with exact missing requirements and never fabricates forgery masks.
+
 ## Run the notebooks
 
 Both notebooks currently require Google Colab with a GPU and Google Drive.

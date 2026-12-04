@@ -43,6 +43,7 @@ export async function runInspection(params: {
   checkpointId: string;
   threshold: number;
   overlayAlpha: number;
+  signal?: AbortSignal;
 }): Promise<InspectionResult> {
   const form = new FormData();
   form.append("file", params.file);
@@ -53,6 +54,7 @@ export async function runInspection(params: {
   const res = await fetch("/api/inspect", {
     method: "POST",
     body: form,
+    signal: params.signal,
   });
 
   if (res.status === 503) {

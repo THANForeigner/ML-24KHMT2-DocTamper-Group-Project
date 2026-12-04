@@ -1,5 +1,5 @@
 # made by 100x verify mutate
-# command: /home/faze01/ML-24KHMT2-DocTamper-Group-Project/.venv/bin/python verify/check_preprocessing.py
+# command: sh -c "PY=.venv/bin/python; [ -x \"\$PY\" ] || PY=python3; exec \"\$PY\" verify/check_preprocessing.py"
 # defect: src/doctamper/preprocessing.py:197 edit: Drop right-edge tail tile in compute_tile_origins so pixels past last stride go uncovered
 # exit: 1
 # digest: 9567c4323cc53454

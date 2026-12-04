@@ -19,7 +19,10 @@ export function App() {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [experiments, setExperiments] = useState<ExperimentsData | null>(null);
   const [selectedCheckpointId, setSelectedCheckpointId] = useState("dtd_vn_finetuned");
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [experimentsError, setExperimentsError] = useState<string | null>(null);
+
+  const loadError = statusError ?? experimentsError;
 
   const navigate = useCallback((next: NavSection) => {
     setSection(next);
@@ -57,22 +60,35 @@ export function App() {
     try {
       const nextStatus = await fetchStatus();
       setStatus(nextStatus);
-      setLoadError(null);
+      setStatusError(null);
     } catch {
-      setLoadError(
+      setStatusError(
         "Không thể kết nối tới FastAPI backend (http://127.0.0.1:8000). Hãy khởi chạy máy chủ API trước khi sử dụng.",
       );
     }
   }, []);
 
+  const refreshExperiments = useCallback(async () => {
+    try {
+      const data = await fetchExperiments();
+      setExperiments(data);
+      setExperimentsError(null);
+    } catch {
+      setExperimentsError("Không thể tải dữ liệu thực nghiệm từ FastAPI backend.");
+    }
+  }, []);
+
+  const retryAll = useCallback(() => {
+    setStatusError(null);
+    setExperimentsError(null);
+    void refreshStatus();
+    void refreshExperiments();
+  }, [refreshStatus, refreshExperiments]);
+
   useEffect(() => {
     void refreshStatus();
-    void fetchExperiments()
-      .then((data) => setExperiments(data))
-      .catch(() => {
-        setLoadError((prev) => prev ?? "Không thể tải dữ liệu thực nghiệm từ FastAPI backend.");
-      });
-  }, [refreshStatus]);
+    void refreshExperiments();
+  }, [refreshStatus, refreshExperiments]);
 
   return (
     <div className="app-shell">
@@ -88,8 +104,28 @@ export function App() {
       <main className="main-content">
         <div className="block-container">
           {loadError && (
-            <div className="callout callout-danger" role="alert" style={{ marginBottom: "1.25rem" }}>
-              <strong>Lỗi kết nối API:</strong> {loadError}
+            <div
+              className="callout callout-danger"
+              role="alert"
+              style={{
+                marginBottom: "1.25rem",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "0.75rem",
+                flexWrap: "wrap",
+              }}
+            >
+              <span>
+                <strong>Lỗi kết nối API:</strong> {loadError}
+              </span>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={retryAll}
+              >
+                Thử lại
+              </button>
             </div>
           )}
 
@@ -102,17 +138,22 @@ export function App() {
             />
           )}
 
-          {section === "inspect" && (
+          <div hidden={section !== "inspect"}>
             <InspectPage
               status={status}
               selectedCheckpointId={selectedCheckpointId}
               onSelectCheckpointId={setSelectedCheckpointId}
               onRefreshStatus={() => void refreshStatus()}
             />
-          )}
+          </div>
 
           {section === "experiments" && (
-            <ExperimentsPage experiments={experiments} status={status} />
+            <ExperimentsPage
+              experiments={experiments}
+              status={status}
+              loadError={experimentsError}
+              onRetry={retryAll}
+            />
           )}
         </div>
       </main>

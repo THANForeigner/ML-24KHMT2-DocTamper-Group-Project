@@ -4,15 +4,21 @@ from __future__ import annotations
 
 from collections import deque
 from datetime import datetime, timezone
+from io import BytesIO
+import logging
+import math
 import os
 from pathlib import Path
 import sys
+import threading
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from PIL import Image, UnidentifiedImageError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_DIR = REPO_ROOT / "src"
@@ -22,6 +28,7 @@ if str(SRC_DIR) not in sys.path:
 from doctamper.config import (  # noqa: E402
     ALLOWED_EXTENSIONS,
     ALLOWED_MIME_TYPES,
+    BACKBONE_FILES,
     CHECKPOINTS,
     DEFAULT_CHECKPOINTS_DIR,
     DEFAULT_UPSTREAM_DIR,
@@ -30,17 +37,236 @@ from doctamper.config import (  # noqa: E402
     MIN_DIMENSION,
     TILE_SIZE,
     TILE_STRIDE,
+    UPSTREAM_COMMIT,
+    UPSTREAM_REPO_URL,
 )
 from doctamper.experiments import EXPERIMENTS_DATA  # noqa: E402
 from doctamper.inference import inspect_document  # noqa: E402
 from doctamper.model import (  # noqa: E402
     ModelNotReadyError,
+    compute_sha256,
     get_runtime_diagnostics,
-    list_checkpoint_statuses,
 )
-from doctamper.preprocessing import InputValidationError  # noqa: E402
+from doctamper.preprocessing import (  # noqa: E402
+    InputValidationError,
+    validate_upload_metadata,
+)
+
+logger = logging.getLogger(__name__)
 
 FRONTEND_DIST_DIR = REPO_ROOT / "app" / "frontend" / "dist"
+THRESHOLD_MIN = 0.10
+THRESHOLD_MAX = 0.90
+ALPHA_MIN = 0.20
+ALPHA_MAX = 0.85
+ALLOWED_PIL_FORMATS = {"JPEG", "PNG", "WEBP"}
+
+# Serialize inspect_document calls across threadpool workers because upstream DTD
+# model initialization temporarily switches process CWD to locate backbone files.
+_INFERENCE_LOCK = threading.Lock()
+
+
+def _display_path(raw: str | Path, checkpoints_dir: Path, upstream_dir: Path) -> str:
+    """Convert host filesystem paths into safe, repo-relative display paths."""
+    path = Path(raw).resolve()
+    repo_root = REPO_ROOT.resolve()
+    ckpt_root = checkpoints_dir.resolve()
+    up_root = upstream_dir.resolve()
+
+    if path == ckpt_root:
+        return "checkpoints/"
+    if path.is_relative_to(ckpt_root):
+        return f"checkpoints/{path.relative_to(ckpt_root).as_posix()}"
+    if path == up_root:
+        return "external/DocTamper"
+    if path.is_relative_to(up_root):
+        return f"external/DocTamper/{path.relative_to(up_root).as_posix()}"
+    if path.is_relative_to(repo_root):
+        return path.relative_to(repo_root).as_posix()
+    return path.name
+
+
+def _sanitize_text_paths(text: str, checkpoints_dir: Path, upstream_dir: Path) -> str:
+    """Strip absolute host prefixes from error or missing-requirement messages."""
+    sanitized = text
+    for raw_root, label in (
+        (str(checkpoints_dir.resolve()), "checkpoints"),
+        (str(checkpoints_dir), "checkpoints"),
+        (str(upstream_dir.resolve()), "external/DocTamper"),
+        (str(upstream_dir), "external/DocTamper"),
+        (str(REPO_ROOT.resolve()), "."),
+    ):
+        if raw_root and raw_root in sanitized:
+            sanitized = sanitized.replace(raw_root, label)
+    return sanitized
+
+
+def _file_sha256(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    stat = path.stat()
+    return compute_sha256(str(path), stat.st_mtime_ns, stat.st_size)
+
+
+def _preflight_image_header(raw_bytes: bytes) -> None:
+    """Validate format and dimensions from image headers before full pixel decode."""
+    try:
+        with Image.open(BytesIO(raw_bytes)) as img:
+            fmt = (img.format or "").upper()
+            width, height = img.size
+    except Image.DecompressionBombError as exc:
+        raise InputValidationError(
+            f"Kích thước ảnh vượt quá giới hạn giải mã an toàn (tối đa {MAX_DIMENSION}×{MAX_DIMENSION} px)."
+        ) from exc
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise InputValidationError(
+            "Không thể giải mã tệp ảnh. Vui lòng kiểm tra tệp không bị hỏng và đúng định dạng JPG/PNG/WEBP."
+        ) from exc
+
+    if fmt not in ALLOWED_PIL_FORMATS:
+        raise InputValidationError(
+            f"Định dạng ảnh giải mã được ({fmt or 'không xác định'}) không nằm trong danh sách hỗ trợ: JPG, PNG, WEBP."
+        )
+    if width < MIN_DIMENSION or height < MIN_DIMENSION:
+        raise InputValidationError(
+            f"Kích thước ảnh quá nhỏ ({width}×{height}). Yêu cầu tối thiểu {MIN_DIMENSION}×{MIN_DIMENSION} px."
+        )
+    if width > MAX_DIMENSION or height > MAX_DIMENSION:
+        raise InputValidationError(
+            f"Kích thước ảnh quá lớn ({width}×{height}). Giới hạn tối đa {MAX_DIMENSION}×{MAX_DIMENSION} px."
+        )
+
+
+def _check_present_weight_hashes(
+    checkpoint_id: str,
+    checkpoints_dir: Path,
+) -> list[str]:
+    """Verify SHA-256 of any present backbone or checkpoint before torch.load."""
+    mismatches: list[str] = []
+    for bname, meta in BACKBONE_FILES.items():
+        bpath = checkpoints_dir / bname
+        expected = meta.get("sha256")
+        if bpath.is_file() and expected:
+            actual = _file_sha256(bpath)
+            if actual != expected:
+                mismatches.append(
+                    f"Sai mã kiểm tra SHA-256 backbone: checkpoints/{bname} "
+                    f"(nhận {(actual or '')[:12]}…, kỳ vọng {expected[:12]}…)"
+                )
+
+    spec = CHECKPOINTS[checkpoint_id]
+    ckpt_path = checkpoints_dir / spec.filename
+    if ckpt_path.is_file() and spec.expected_sha256:
+        actual = _file_sha256(ckpt_path)
+        if actual != spec.expected_sha256:
+            mismatches.append(
+                f"Sai mã kiểm tra SHA-256 checkpoint: checkpoints/{spec.filename} "
+                f"(nhận {(actual or '')[:12]}…, kỳ vọng {spec.expected_sha256[:12]}…)"
+            )
+    return mismatches
+
+
+def _build_status_snapshot(
+    checkpoints_dir: Path,
+    upstream_dir: Path,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Compute diagnostics once per request with SHA-256 verification and relative paths."""
+    raw_diag = get_runtime_diagnostics(
+        checkpoints_dir=checkpoints_dir,
+        upstream_dir=upstream_dir,
+    )
+
+    sanitized_backbones: dict[str, dict[str, Any]] = {}
+    backbone_missing: list[str] = []
+    for bname, binfo in raw_diag["backbones"].items():
+        bpath = checkpoints_dir / bname
+        present = bool(binfo["present"])
+        expected_sha = binfo.get("expected_sha256")
+        actual_sha = _file_sha256(bpath) if present else None
+        sha_ok: bool | None = (
+            (actual_sha == expected_sha) if (present and expected_sha) else None
+        )
+        display_bpath = _display_path(bpath, checkpoints_dir, upstream_dir)
+        sanitized_backbones[bname] = {
+            **binfo,
+            "path": display_bpath,
+            "sha256": actual_sha,
+            "sha256_verified": sha_ok,
+        }
+        if not present:
+            backbone_missing.append(f"Trọng số backbone: {display_bpath}")
+        elif sha_ok is False:
+            backbone_missing.append(
+                f"Sai mã kiểm tra SHA-256 backbone: {display_bpath} "
+                f"(nhận {(actual_sha or '')[:12]}…, kỳ vọng {str(expected_sha)[:12]}…)"
+            )
+
+    diagnostics = {
+        **raw_diag,
+        "checkpoints_dir": _display_path(checkpoints_dir, checkpoints_dir, upstream_dir),
+        "upstream_dir": _display_path(upstream_dir, checkpoints_dir, upstream_dir),
+        "backbones": sanitized_backbones,
+    }
+
+    base_missing: list[str] = []
+    for pkg_name, ok in diagnostics["packages"].items():
+        if not ok:
+            base_missing.append(f"Thư viện Python: {pkg_name}")
+    if not diagnostics["upstream_dtd_present"]:
+        base_missing.append(
+            f"Mã nguồn upstream DTD: external/DocTamper/models/dtd.py "
+            f"(clone {UPSTREAM_REPO_URL} @ {UPSTREAM_COMMIT[:8]})"
+        )
+    base_missing.extend(backbone_missing)
+
+    statuses: list[dict[str, Any]] = []
+    for spec in CHECKPOINTS.values():
+        ckpt_path = checkpoints_dir / spec.filename
+        ckpt_present = ckpt_path.is_file()
+        display_ckpt_path = _display_path(ckpt_path, checkpoints_dir, upstream_dir)
+        actual_sha = _file_sha256(ckpt_path) if ckpt_present else None
+        sha_verified: bool | None = (
+            (actual_sha == spec.expected_sha256)
+            if (actual_sha is not None and spec.expected_sha256 is not None)
+            else None
+        )
+
+        missing = list(base_missing)
+        if not ckpt_present:
+            missing.append(f"Trọng số checkpoint: {display_ckpt_path}")
+        elif sha_verified is False:
+            missing.append(
+                f"Sai mã kiểm tra SHA-256 checkpoint: {display_ckpt_path} "
+                f"(nhận {(actual_sha or '')[:12]}…, kỳ vọng {str(spec.expected_sha256)[:12]}…)"
+            )
+
+        statuses.append(
+            {
+                "id": spec.id,
+                "name": spec.name,
+                "short_name": spec.short_name,
+                "filename": spec.filename,
+                "description": spec.description,
+                "training_domain": spec.training_domain,
+                "selection_note": spec.selection_note,
+                "val_summary": spec.val_summary,
+                "test_summary": spec.test_summary,
+                "ready": len(missing) == 0,
+                "checkpoint_present": ckpt_present,
+                "checkpoint_path": display_ckpt_path,
+                "checkpoint_sha256": actual_sha,
+                "expected_sha256": spec.expected_sha256,
+                "sha256_verified": sha_verified,
+                "missing_requirements": missing,
+            }
+        )
+
+    return statuses, diagnostics
+
+
+def _run_locked_inspect(**kwargs: Any) -> Any:
+    with _INFERENCE_LOCK:
+        return inspect_document(**kwargs)
 
 
 def create_app(
@@ -79,18 +305,11 @@ def create_app(
 
     @app.get("/api/status")
     def status() -> dict[str, Any]:
-        statuses = [
-            item.to_dict()
-            for item in list_checkpoint_statuses(
-                checkpoints_dir=resolved_ckpt_dir,
-                upstream_dir=resolved_upstream_dir,
-            )
-        ]
-        ready_count = sum(1 for item in statuses if item["ready"])
-        diagnostics = get_runtime_diagnostics(
+        statuses, diagnostics = _build_status_snapshot(
             checkpoints_dir=resolved_ckpt_dir,
             upstream_dir=resolved_upstream_dir,
         )
+        ready_count = sum(1 for item in statuses if item["ready"])
 
         latencies = [run["total_ms"] for run in recent_runs]
         telemetry = {
@@ -113,6 +332,10 @@ def create_app(
                 "max_dimension": MAX_DIMENSION,
                 "tile_size": TILE_SIZE,
                 "tile_stride": TILE_STRIDE,
+                "threshold_min": THRESHOLD_MIN,
+                "threshold_max": THRESHOLD_MAX,
+                "overlay_alpha_min": ALPHA_MIN,
+                "overlay_alpha_max": ALPHA_MAX,
             },
             "telemetry": telemetry,
         }
@@ -133,22 +356,46 @@ def create_app(
                 status_code=400,
                 detail=f"Checkpoint '{checkpoint_id}' không hợp lệ. Chọn một trong: {', '.join(CHECKPOINTS)}.",
             )
-        if not 0.05 <= threshold <= 0.95:
+        if not math.isfinite(threshold) or not THRESHOLD_MIN <= threshold <= THRESHOLD_MAX:
             raise HTTPException(
                 status_code=400,
-                detail="Ngưỡng xác suất (threshold) phải nằm trong khoảng 0.05 đến 0.95.",
+                detail=f"Ngưỡng xác suất (threshold) phải nằm trong khoảng {THRESHOLD_MIN:.2f} đến {THRESHOLD_MAX:.2f}.",
             )
-        if not 0.1 <= overlay_alpha <= 0.9:
+        if not math.isfinite(overlay_alpha) or not ALPHA_MIN <= overlay_alpha <= ALPHA_MAX:
             raise HTTPException(
                 status_code=400,
-                detail="Độ mờ lớp phủ (overlay_alpha) phải nằm trong khoảng 0.10 đến 0.90.",
+                detail=f"Độ mờ lớp phủ (overlay_alpha) phải nằm trong khoảng {ALPHA_MIN:.2f} đến {ALPHA_MAX:.2f}.",
             )
 
         # Read at most MAX_FILE_SIZE_BYTES + 1 to fail fast without exhausting memory
         raw_bytes = await file.read(MAX_FILE_SIZE_BYTES + 1)
 
         try:
-            result = inspect_document(
+            # Fast-fail metadata and image header bounds before decompressing full pixel buffers
+            validate_upload_metadata(file.filename, file.content_type, raw_bytes)
+            _preflight_image_header(raw_bytes)
+        except InputValidationError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        # Enforce SHA-256 verification for present weights before torch.load(..., weights_only=False)
+        hash_mismatches = _check_present_weight_hashes(checkpoint_id, resolved_ckpt_dir)
+        if hash_mismatches:
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "error": "model_not_ready",
+                    "detail": (
+                        f"Trọng số của checkpoint '{CHECKPOINTS[checkpoint_id].name}' "
+                        "không khớp mã kiểm tra SHA-256 dự kiến; từ chối nạp mô hình."
+                    ),
+                    "checkpoint_id": checkpoint_id,
+                    "missing_requirements": hash_mismatches,
+                },
+            )
+
+        try:
+            result = await run_in_threadpool(
+                _run_locked_inspect,
                 raw_bytes=raw_bytes,
                 checkpoint_id=checkpoint_id,
                 filename=file.filename,
@@ -161,19 +408,26 @@ def create_app(
         except InputValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         except ModelNotReadyError as exc:
+            sanitized_missing = [
+                _sanitize_text_paths(item, resolved_ckpt_dir, resolved_upstream_dir)
+                for item in exc.missing_items
+            ]
             return JSONResponse(
                 status_code=503,
                 content={
                     "error": "model_not_ready",
-                    "detail": str(exc),
+                    "detail": _sanitize_text_paths(
+                        str(exc), resolved_ckpt_dir, resolved_upstream_dir
+                    ),
                     "checkpoint_id": checkpoint_id,
-                    "missing_requirements": exc.missing_items,
+                    "missing_requirements": sanitized_missing,
                 },
             )
         except Exception as exc:  # pragma: no cover - unexpected runtime safeguard
+            logger.exception("Unexpected error during DTD inference for checkpoint %s", checkpoint_id)
             raise HTTPException(
                 status_code=500,
-                detail=f"Lỗi khi chạy inference DTD: {exc}",
+                detail="Đã xảy ra lỗi nội bộ khi chạy suy luận DTD. Vui lòng kiểm tra nhật ký máy chủ.",
             ) from exc
 
         recent_runs.appendleft(
@@ -191,18 +445,25 @@ def create_app(
         return JSONResponse(status_code=200, content=result.to_dict())
 
     if FRONTEND_DIST_DIR.is_dir():
-        assets_dir = FRONTEND_DIST_DIR / "assets"
+        dist_root = FRONTEND_DIST_DIR.resolve()
+        assets_dir = dist_root / "assets"
         if assets_dir.is_dir():
             app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
         @app.get("/{full_path:path}")
         def serve_spa(full_path: str) -> FileResponse:
-            if full_path.startswith("api/"):
+            if full_path == "api" or full_path.startswith("api/"):
                 raise HTTPException(status_code=404, detail="API endpoint not found.")
-            candidate = FRONTEND_DIST_DIR / full_path
-            if full_path and candidate.is_file():
-                return FileResponse(candidate)
-            return FileResponse(FRONTEND_DIST_DIR / "index.html")
+            if full_path:
+                try:
+                    candidate = (dist_root / full_path).resolve()
+                except OSError as exc:
+                    raise HTTPException(status_code=404, detail="Resource not found.") from exc
+                if not candidate.is_relative_to(dist_root):
+                    raise HTTPException(status_code=404, detail="Resource not found.")
+                if candidate.is_file():
+                    return FileResponse(candidate)
+            return FileResponse(dist_root / "index.html")
 
     return app
 
