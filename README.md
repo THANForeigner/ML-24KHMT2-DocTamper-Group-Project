@@ -3,14 +3,16 @@
 HCMUS, Introduction to Machine Learning, 24KHMT2 group project.
 
 The project reproduces DTD evaluation on DocTamper, fine-tunes and evaluates
-DTD on Vietnamese documents, and plans a document-forgery detection website.
-The website is not implemented yet.
+DTD on Vietnamese documents, and provides a React + FastAPI document-forgery
+inspection website backed by shared inference code in `src/doctamper/`.
 
 ## Repository layout
 
 ```text
 notebooks/    Colab notebooks, including saved experiment outputs
-app/          Website implementation and setup instructions (planned)
+src/doctamper/ Shared DTD preprocessing, checkpoint loader, inference, and metrics
+app/          React (Vite) + FastAPI inspection website and setup instructions
+tests/        Automated tests for preprocessing, diagnostics, and FastAPI endpoints
 data/         Dataset documentation and fixed split manifest (when available)
 checkpoints/  Model download links and provenance; weights stay outside Git
 results/      Small experiment artifacts organized by experiment and run

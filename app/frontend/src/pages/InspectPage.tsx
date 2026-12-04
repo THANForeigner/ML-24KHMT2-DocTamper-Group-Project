@@ -1,0 +1,584 @@
+import { useEffect, useMemo, useState } from "react";
+import { ApiError, runInspection } from "../api";
+import type { CheckpointStatus, InspectionResult, SystemStatus } from "../types";
+
+interface InspectPageProps {
+  status: SystemStatus | null;
+  selectedCheckpointId: string;
+  onSelectCheckpointId: (id: string) => void;
+  onRefreshStatus: () => void;
+}
+
+type ViewerMode = "overlay" | "heatmap" | "mask" | "compare";
+
+interface SubmittedSignature {
+  fileKey: string;
+  checkpointId: string;
+  threshold: number;
+  overlayAlpha: number;
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function downloadBase64Png(b64: string, filename: string) {
+  const link = document.createElement("a");
+  link.href = `data:image/png;base64,${b64}`;
+  link.download = filename;
+  link.click();
+}
+
+function downloadJsonReport(result: InspectionResult) {
+  const payload = {
+    checkpoint_id: result.checkpoint_id,
+    checkpoint_name: result.checkpoint_name,
+    checkpoint_file: result.checkpoint_file,
+    checkpoint_sha256: result.checkpoint_sha256,
+    device: result.device,
+    dimensions: { width: result.width, height: result.height },
+    source_format: result.source_format,
+    dct_source: result.dct_source,
+    tiles_evaluated: result.tiles_evaluated,
+    threshold: result.threshold,
+    suspected_pixel_count: result.suspected_pixel_count,
+    total_pixel_count: result.total_pixel_count,
+    suspected_area_percent: result.suspected_area_percent,
+    max_probability: result.max_probability,
+    mean_suspected_probability: result.mean_suspected_probability,
+    flag_above_01pct: result.flag_above_01pct,
+    latency_ms: {
+      preprocess: result.preprocess_ms,
+      model: result.model_ms,
+      render: result.render_ms,
+      total: result.total_ms,
+    },
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `doctamper_report_${result.checkpoint_id}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+export function InspectPage({
+  status,
+  selectedCheckpointId,
+  onSelectCheckpointId,
+  onRefreshStatus,
+}: InspectPageProps) {
+  const [file, setFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [imageDims, setImageDims] = useState<{ w: number; h: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const [threshold, setThreshold] = useState<number>(0.5);
+  const [overlayAlpha, setOverlayAlpha] = useState<number>(0.55);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<InspectionResult | null>(null);
+  const [submittedSig, setSubmittedSig] = useState<SubmittedSignature | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [missingReqs, setMissingReqs] = useState<string[] | null>(null);
+
+  const [viewerMode, setViewerMode] = useState<ViewerMode>("overlay");
+  const [compareSplit, setCompareSplit] = useState<number>(50);
+
+  const checkpoints = status?.checkpoints ?? [];
+  const activeCkpt: CheckpointStatus | undefined = useMemo(
+    () => checkpoints.find((c) => c.id === selectedCheckpointId) ?? checkpoints[0],
+    [checkpoints, selectedCheckpointId],
+  );
+
+  const contract = status?.input_contract;
+  const maxBytes = contract?.max_file_size_bytes ?? 10 * 1024 * 1024;
+  const maxMb = contract?.max_file_size_mb ?? 10;
+
+  useEffect(() => {
+    if (!file) {
+      setPreviewUrl(null);
+      setImageDims(null);
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    const img = new Image();
+    img.onload = () => setImageDims({ w: img.naturalWidth, h: img.naturalHeight });
+    img.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  const currentFileKey = file ? `${file.name}:${file.size}:${file.lastModified}` : "";
+  const isStale =
+    result !== null &&
+    submittedSig !== null &&
+    (submittedSig.fileKey !== currentFileKey ||
+      submittedSig.checkpointId !== selectedCheckpointId ||
+      Math.abs(submittedSig.threshold - threshold) > 1e-6 ||
+      Math.abs(submittedSig.overlayAlpha - overlayAlpha) > 1e-6);
+
+  const isNonJpeg =
+    file !== null &&
+    file.type !== "image/jpeg" &&
+    !/\.jpe?g$/i.test(file.name);
+
+  function handleChooseFile(chosen: File | null) {
+    setErrorMsg(null);
+    setMissingReqs(null);
+    if (!chosen) return;
+
+    const validExt = /\.(jpe?g|png|webp)$/i.test(chosen.name);
+    const validMime = ["image/jpeg", "image/png", "image/webp", ""].includes(chosen.type);
+    if (!validExt && !validMime) {
+      setErrorMsg("Định dạng không hỗ trợ. Chỉ chấp nhận ảnh JPG, JPEG, PNG hoặc WEBP.");
+      return;
+    }
+    if (chosen.size > maxBytes) {
+      setErrorMsg(`Tệp vượt quá giới hạn ${maxMb} MB (${formatBytes(chosen.size)}).`);
+      return;
+    }
+    setFile(chosen);
+  }
+
+  async function handleRunInspection() {
+    if (!file) {
+      setErrorMsg("Vui lòng chọn một ảnh tài liệu trước khi chạy kiểm định.");
+      return;
+    }
+    setSubmitting(true);
+    setErrorMsg(null);
+    setMissingReqs(null);
+
+    try {
+      const res = await runInspection({
+        file,
+        checkpointId: selectedCheckpointId,
+        threshold,
+        overlayAlpha,
+      });
+      setResult(res);
+      setSubmittedSig({
+        fileKey: currentFileKey,
+        checkpointId: selectedCheckpointId,
+        threshold,
+        overlayAlpha,
+      });
+      onRefreshStatus();
+    } catch (err) {
+      if (err instanceof ApiError) {
+        setErrorMsg(err.message);
+        if (err.missingRequirements?.length) {
+          setMissingReqs(err.missingRequirements);
+        }
+      } else {
+        setErrorMsg("Không thể gửi yêu cầu kiểm định tới máy chủ FastAPI.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div>
+      <header className="page-header">
+        <span className="eyebrow">Phòng thí nghiệm / 01</span>
+        <h1>Một tài liệu. Nhiều lớp tín hiệu.</h1>
+        <p className="lead">
+          Chọn checkpoint DTD và tải ảnh tài liệu để chạy kiểm định thật trên cả kênh RGB và hệ số
+          DCT. Thay đổi tham số sẽ giữ lại kết quả cũ và đánh dấu cần chạy lại cho tới khi bạn bấm
+          nút kiểm định.
+        </p>
+      </header>
+
+      <div className="inspect-layout">
+        {/* LEFT COLUMN: INPUT & PARAMETERS */}
+        <section className="panel panel-stack" aria-label="Thiết lập đầu vào kiểm định">
+          <div>
+            <span className="card-index">01 / ĐẦU VÀO &amp; CHECKPOINT</span>
+            <h3>Cấu hình kiểm định</h3>
+          </div>
+
+          <div className="field">
+            <label htmlFor="checkpoint-select">
+              <span>Checkpoint mô hình</span>
+              {activeCkpt && (
+                <span className={`badge ${activeCkpt.ready ? "badge-ready" : "badge-missing"}`}>
+                  {activeCkpt.ready ? "Sẵn sàng" : "Chưa có weights"}
+                </span>
+              )}
+            </label>
+            <select
+              id="checkpoint-select"
+              className="select-input"
+              value={selectedCheckpointId}
+              onChange={(e) => onSelectCheckpointId(e.target.value)}
+            >
+              {checkpoints.map((ckpt) => (
+                <option key={ckpt.id} value={ckpt.id}>
+                  {ckpt.name} ({ckpt.filename})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {activeCkpt && (
+            <div className="callout" style={{ padding: "0.8rem 1rem", fontSize: "0.86rem" }}>
+              <strong>{activeCkpt.short_name}</strong> · {activeCkpt.selection_note}
+            </div>
+          )}
+
+          <div>
+            <span className="card-index">ẢNH TÀI LIỆU</span>
+            <div
+              className={`dropzone${dragging ? " dragging" : ""}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragging(false);
+                handleChooseFile(e.dataTransfer.files?.[0] ?? null);
+              }}
+            >
+              <input
+                id="doc-file-input"
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                aria-label="Chọn tệp ảnh tài liệu để kiểm định"
+                onChange={(e) => handleChooseFile(e.target.files?.[0] ?? null)}
+              />
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#11665e" strokeWidth="2" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <strong>{file ? file.name : "Kéo thả hoặc chọn ảnh tài liệu"}</strong>
+              <span className="caption">
+                Hỗ trợ JPG/JPEG (ưu tiên giữ nguyên DCT gốc), PNG, WEBP · Tối đa {maxMb} MB ·{" "}
+                {contract?.min_dimension ?? 32}–{contract?.max_dimension ?? 4096} px
+              </span>
+            </div>
+          </div>
+
+          {previewUrl && file && (
+            <div className="panel-stack" style={{ gap: "0.75rem" }}>
+              <div className="preview-box">
+                <img src={previewUrl} alt={`Xem trước tài liệu ${file.name}`} />
+              </div>
+              <div className="meta-grid">
+                <div className="meta-item">
+                  <span>Kích thước ảnh</span>
+                  <strong>{imageDims ? `${imageDims.w} × ${imageDims.h} px` : "Đang đọc..."}</strong>
+                </div>
+                <div className="meta-item">
+                  <span>Dung lượng &amp; định dạng</span>
+                  <strong>
+                    {formatBytes(file.size)} · {file.type || "image"}
+                  </strong>
+                </div>
+              </div>
+              {isNonJpeg && (
+                <div className="callout callout-warn" style={{ fontSize: "0.84rem" }}>
+                  <strong>Cảnh báo tiền xử lý DCT:</strong> Ảnh không phải JPEG gốc. Khi chạy DTD,
+                  hệ thống sẽ mã hóa tạm sang JPEG Q=95 để trích hệ số DCT, vì vậy dấu vết nén gốc
+                  của tệp nguồn không còn nguyên vẹn.
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="grid-2" style={{ gap: "1rem" }}>
+            <div className="field">
+              <label htmlFor="threshold-range">
+                <span>Ngưỡng mặt nạ</span>
+                <code className="code-inline">{threshold.toFixed(2)}</code>
+              </label>
+              <input
+                id="threshold-range"
+                type="range"
+                className="range-input"
+                min={0.1}
+                max={0.9}
+                step={0.05}
+                value={threshold}
+                onChange={(e) => setThreshold(parseFloat(e.target.value))}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="alpha-range">
+                <span>Độ đậm lớp phủ</span>
+                <code className="code-inline">{Math.round(overlayAlpha * 100)}%</code>
+              </label>
+              <input
+                id="alpha-range"
+                type="range"
+                className="range-input"
+                min={0.2}
+                max={0.85}
+                step={0.05}
+                value={overlayAlpha}
+                onChange={(e) => setOverlayAlpha(parseFloat(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-primary btn-full"
+            disabled={!file || submitting}
+            onClick={handleRunInspection}
+          >
+            {submitting ? "Đang chạy suy luận DTD..." : "Chạy kiểm định"}
+          </button>
+
+          <p className="caption">
+            Quy ước xử lý: ảnh 512×512 chạy một lượt đồng nhất với lúc đánh giá; ảnh lớn hơn được
+            quét ô trượt 512×512 (bước nhảy 384 px) và ghép trung bình xác suất.
+          </p>
+        </section>
+
+        {/* RIGHT COLUMN: RESULTS OR HONEST DIAGNOSTICS */}
+        <section className="panel panel-stack" aria-label="Kết quả phân tích pháp y tài liệu">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <div>
+              <span className="card-index">02 / KẾT QUẢ PHÂN TÍCH</span>
+              <h3>Phản hồi từ mô hình DTD</h3>
+            </div>
+            {result && (
+              <span className={`badge ${isStale ? "badge-missing" : "badge-ready"}`}>
+                {isStale ? "Đầu vào đã đổi — Cần chạy lại" : `Đã chạy · ${result.checkpoint_file}`}
+              </span>
+            )}
+          </div>
+
+          {errorMsg && (
+            <div className="callout callout-danger" role="alert">
+              <strong>Không thể hoàn tất kiểm định:</strong> {errorMsg}
+              {missingReqs && missingReqs.length > 0 && (
+                <ul className="req-list">
+                  {missingReqs.map((req) => (
+                    <li key={req}>{req}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          {isStale && result && (
+            <div className="callout callout-warn" role="status">
+              <strong>Kết quả đang hiển thị đã cũ:</strong> Đầu vào hoặc cấu hình bên trái đã thay
+              đổi so với lần chạy gần nhất bằng <strong>{result.checkpoint_name}</strong> (ngưỡng{" "}
+              {result.threshold.toFixed(2)}). Nhấn <strong>Chạy kiểm định</strong> để cập nhật.
+            </div>
+          )}
+
+          {result ? (
+            <div className="panel-stack">
+              <div className="grid-4">
+                <div className={`metric-card${result.flag_above_01pct ? " warn" : ""}`}>
+                  <span className="metric-label">Vùng nghi ngờ</span>
+                  <span className="metric-value">{result.suspected_area_percent.toFixed(2)}%</span>
+                  <span className="metric-sub">
+                    {result.suspected_pixel_count.toLocaleString("vi-VN")} px
+                  </span>
+                </div>
+                <div className="metric-card">
+                  <span className="metric-label">Xác suất cực đại</span>
+                  <span className="metric-value">{(result.max_probability * 100).toFixed(1)}%</span>
+                  <span className="metric-sub">Ngưỡng {result.threshold.toFixed(2)}</span>
+                </div>
+                <div className="metric-card">
+                  <span className="metric-label">Độ trễ xử lý</span>
+                  <span className="metric-value">{result.total_ms.toFixed(0)} ms</span>
+                  <span className="metric-sub">
+                    Model {result.model_ms.toFixed(0)} ms · {result.tiles_evaluated} ô
+                  </span>
+                </div>
+                <div className="metric-card">
+                  <span className="metric-label">Nguồn DCT</span>
+                  <span className="metric-value" style={{ fontSize: "1.1rem" }}>
+                    {result.dct_source === "native_jpeg" ? "JPEG gốc" : "Transcode Q95"}
+                  </span>
+                  <span className="metric-sub">Thiết bị: {result.device.toUpperCase()}</span>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+                <div className="tab-bar" role="tablist" aria-label="Chế độ xem kết quả">
+                  {(
+                    [
+                      ["overlay", "Chồng lớp"],
+                      ["heatmap", "Bản đồ nhiệt"],
+                      ["mask", "Mặt nạ nhị phân"],
+                      ["compare", "Kéo so sánh"],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      role="tab"
+                      aria-selected={viewerMode === mode}
+                      className={`tab-btn${viewerMode === mode ? " active" : ""}`}
+                      onClick={() => setViewerMode(mode)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() =>
+                      downloadBase64Png(result.mask_png_b64, `mask_${result.checkpoint_id}.png`)
+                    }
+                  >
+                    Tải mặt nạ PNG
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => downloadJsonReport(result)}
+                  >
+                    Tải báo cáo JSON
+                  </button>
+                </div>
+              </div>
+
+              {viewerMode === "compare" ? (
+                <div className="panel-stack" style={{ gap: "0.65rem" }}>
+                  <div className="compare-container">
+                    <img
+                      className="compare-base"
+                      src={`data:image/png;base64,${result.original_png_b64}`}
+                      alt="Ảnh gốc"
+                    />
+                    <div
+                      className="compare-overlay-clip"
+                      style={{ clipPath: `inset(0 ${100 - compareSplit}% 0 0)` }}
+                    >
+                      <img
+                        src={`data:image/png;base64,${result.overlay_png_b64}`}
+                        alt="Ảnh chồng lớp nghi ngờ giả mạo"
+                      />
+                    </div>
+                    <div className="compare-divider" style={{ left: `${compareSplit}%` }} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="compare-slider">
+                      <span>Trượt so sánh (Trái: Chồng lớp DTD · Phải: Ảnh gốc)</span>
+                      <code className="code-inline">{compareSplit}%</code>
+                    </label>
+                    <input
+                      id="compare-slider"
+                      type="range"
+                      className="range-input"
+                      min={0}
+                      max={100}
+                      value={compareSplit}
+                      onChange={(e) => setCompareSplit(parseInt(e.target.value, 10))}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="viewer-stage">
+                  <img
+                    src={`data:image/png;base64,${
+                      viewerMode === "overlay"
+                        ? result.overlay_png_b64
+                        : viewerMode === "heatmap"
+                          ? result.heatmap_png_b64
+                          : result.mask_png_b64
+                    }`}
+                    alt={`Kết quả kiểm định chế độ ${viewerMode}`}
+                  />
+                </div>
+              )}
+
+              <div className="meta-grid">
+                <div className="meta-item">
+                  <span>Checkpoint tạo kết quả</span>
+                  <strong>
+                    {result.checkpoint_name} ({result.checkpoint_file})
+                  </strong>
+                </div>
+                <div className="meta-item">
+                  <span>SHA-256 trọng số</span>
+                  <strong>
+                    <code className="code-inline">
+                      {result.checkpoint_sha256 ? `${result.checkpoint_sha256.slice(0, 16)}…` : "N/A"}
+                    </code>
+                  </strong>
+                </div>
+              </div>
+
+              <div className="callout" style={{ fontSize: "0.86rem" }}>
+                <strong>Giải thích kết quả:</strong> Tỷ lệ diện tích nghi ngờ là{" "}
+                <strong>{result.suspected_area_percent.toFixed(4)}%</strong>. Theo thí nghiệm trên
+                815 ảnh sạch VN-DocTampered, ngưỡng cảnh báo &gt;0.1% vẫn có thể phát sinh báo động
+                giả ở 12.27% ảnh sạch; luôn đối chiếu thủ công vùng được tô đỏ.
+              </div>
+            </div>
+          ) : (
+            <div className="panel-stack">
+              {activeCkpt && !activeCkpt.ready ? (
+                <div className="callout callout-warn">
+                  <strong>Checkpoint chưa được nạp trên máy chủ này</strong>
+                  <p style={{ marginTop: "0.35rem" }}>
+                    Hệ thống tuân thủ nguyên tắc không tạo mặt nạ giả lập khi thiếu trọng số thật.
+                    Để bật suy luận cho <strong>{activeCkpt.name}</strong>, cần hoàn thiện các mục
+                    sau:
+                  </p>
+                  <ul className="req-list">
+                    {activeCkpt.missing_requirements.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                  <pre className="code-block">{`# 1. Clone upstream DocTamper (commit đã ghim)
+git clone https://github.com/qcf-568/DocTamper.git external/DocTamper
+git -C external/DocTamper checkout 2d53389932f72941575adbb595377955d366881c
+
+# 2. Đặt các file trọng số vào checkpoints/
+#    vph_imagenet.pt, swin_imagenet.pt, dtd_doctamper.pth, best_dtd_vn.pth
+
+# 3. Cài thư viện ML inference (Python 3.10 + libjpeg-dev)
+pip install -r app/backend/requirements-ml.txt`}</pre>
+                </div>
+              ) : (
+                <div className="callout">
+                  <strong>Sẵn sàng kiểm định</strong>
+                  <p style={{ marginTop: "0.35rem" }}>
+                    Chọn một ảnh tài liệu ở cột bên trái rồi nhấn <strong>Chạy kiểm định</strong>.
+                    Hệ thống sẽ trả về ảnh chồng lớp, bản đồ xác suất, mặt nạ nhị phân, độ trễ xử
+                    lý và mã nhận diện checkpoint tạo kết quả.
+                  </p>
+                </div>
+              )}
+
+              <div className="meta-grid">
+                <div className="meta-item">
+                  <span>Thư mục trọng số</span>
+                  <strong>
+                    <code className="code-inline">{status?.runtime.checkpoints_dir ?? "checkpoints/"}</code>
+                  </strong>
+                </div>
+                <div className="meta-item">
+                  <span>Thiết bị suy luận</span>
+                  <strong>{status?.runtime.device.toUpperCase() ?? "Đang kiểm tra..."}</strong>
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
