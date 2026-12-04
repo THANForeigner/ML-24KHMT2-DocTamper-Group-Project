@@ -57,7 +57,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
         <svg
           className="chart-svg"
           viewBox={`0 0 ${width} ${height}`}
-          role="img"
+          role="group"
           aria-label={`Biểu đồ so sánh ${metric.toUpperCase()} giữa Pretrained và Fine-tuned DTD`}
         >
         {ticks.map((t) => {
@@ -223,7 +223,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
         <svg
           className="chart-svg"
           viewBox={`0 0 ${width} ${height}`}
-          role="img"
+          role="group"
           aria-label="Biểu đồ độ bền vững nén JPEG của Fine-tuned DTD"
         >
         {[0, 0.25, 0.5, 0.75, 1.0].map((v) => (
@@ -384,6 +384,7 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
   const stepEpoch = (delta: number) => {
     const cur = selectedEpoch ?? bestEpoch.epoch;
     const next = Math.min(maxEpoch, Math.max(1, cur + delta));
+    setHoveredEpoch(null);
     setPinnedEpoch(next);
   };
 
@@ -411,11 +412,14 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
           {active.saved_best ? " · Lưu Best" : ""}
         </div>
       </div>
+      <p className="caption" style={{ margin: "-0.15rem 0 0" }}>
+        Di chuột, chạm hoặc dùng phím mũi tên ← → trên biểu đồ để đối chiếu từng epoch.
+      </p>
       <ScrollableBox className="chart-scroll-wrap" cueText="Vuốt ngang để xem đầy đủ biểu đồ →">
         <svg
           className="chart-svg"
           viewBox={`0 0 ${width} ${height}`}
-          role="img"
+          role="group"
           aria-label="Đường cong huấn luyện 30 epoch của DTD trên VN-DocTampered"
         >
         {[0, 0.25, 0.5, 0.75, 1.0].map((v) => (
@@ -494,9 +498,11 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
               stepEpoch(1);
             } else if (e.key === "Home") {
               e.preventDefault();
+              setHoveredEpoch(null);
               setPinnedEpoch(1);
             } else if (e.key === "End") {
               e.preventDefault();
+              setHoveredEpoch(null);
               setPinnedEpoch(maxEpoch);
             }
           }}

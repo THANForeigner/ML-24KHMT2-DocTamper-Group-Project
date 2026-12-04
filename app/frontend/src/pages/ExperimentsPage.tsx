@@ -32,7 +32,7 @@ export function ExperimentsPage({
     if (loadError) {
       return (
         <div className="panel panel-stack" role="alert" aria-busy="false">
-          <span className="eyebrow">Bảng đối chiếu / 02</span>
+          <span className="eyebrow">Bảng đối chiếu · 03 / 03</span>
           <h2>Không thể tải dữ liệu thực nghiệm</h2>
           <p className="lead">{loadError}</p>
           {onRetry && (

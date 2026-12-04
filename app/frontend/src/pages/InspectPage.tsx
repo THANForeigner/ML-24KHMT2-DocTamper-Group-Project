@@ -708,7 +708,7 @@ export function InspectPage({
                 </div>
                 <div className="metric-card">
                   <span className="metric-label">Nguồn DCT</span>
-                  <span className="metric-value" style={{ fontSize: "1.1rem" }}>
+                  <span className="metric-value">
                     {result.dct_source === "native_jpeg" ? "JPEG gốc" : "Transcode Q95"}
                   </span>
                   <span className="metric-sub">Thiết bị: {result.device.toUpperCase()}</span>
@@ -774,6 +774,8 @@ export function InspectPage({
               {viewerMode === "compare" ? (
                 <div className="panel-stack" style={{ gap: "0.65rem" }}>
                   <div className="compare-stage">
+                    <span className="compare-pill left">Chồng lớp DTD</span>
+                    <span className="compare-pill right">Ảnh gốc</span>
                     <div
                       ref={compareContainerRef}
                       className="compare-container"
@@ -782,8 +784,6 @@ export function InspectPage({
                       onPointerUp={handleComparePointerUp}
                       onPointerCancel={handleComparePointerUp}
                     >
-                      <span className="compare-pill left">Chồng lớp DTD</span>
-                      <span className="compare-pill right">Ảnh gốc</span>
                       <img
                         className="compare-base"
                         src={`data:image/png;base64,${result.original_png_b64}`}
@@ -961,8 +961,13 @@ export function InspectPage({
                 <div className="meta-item">
                   <span>Thiết bị suy luận</span>
                   <strong>
-                    {status?.runtime.device.toUpperCase() ??
-                      (statusError ? "Không khả dụng" : "Đang kiểm tra...")}
+                    {status
+                      ? status.runtime.device === "unavailable"
+                        ? "Chưa sẵn sàng"
+                        : status.runtime.device.toUpperCase()
+                      : statusError
+                        ? "Không khả dụng"
+                        : "Đang kiểm tra..."}
                   </strong>
                 </div>
               </div>

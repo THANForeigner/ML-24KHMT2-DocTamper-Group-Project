@@ -68,12 +68,10 @@ export function Sidebar({
           <span className="brand-mark" aria-hidden="true">
             D
           </span>
-          {!collapsed && (
-            <div>
-              <strong>DTD / VN</strong>
-              <small>FORGERY EXPLORER</small>
-            </div>
-          )}
+          <div className="sidebar-brand-text">
+            <strong>DTD / VN</strong>
+            <small>FORGERY EXPLORER</small>
+          </div>
         </div>
         <button
           type="button"
@@ -91,7 +89,7 @@ export function Sidebar({
         </button>
       </div>
 
-      {!collapsed && <p className="nav-label">Khám phá</p>}
+      <p className="nav-label">Khám phá</p>
 
       <nav className="nav-list" aria-label="Các trang chức năng">
         {NAV_ITEMS.map((item) => {
@@ -107,12 +105,8 @@ export function Sidebar({
               aria-label={item.label}
             >
               {item.icon}
-              {!collapsed && (
-                <>
-                  <span className="nav-label-full">{item.label}</span>
-                  <span className="nav-label-short">{item.shortLabel}</span>
-                </>
-              )}
+              <span className="nav-label-full">{item.label}</span>
+              <span className="nav-label-short">{item.shortLabel}</span>
             </button>
           );
         })}
@@ -121,7 +115,7 @@ export function Sidebar({
       <div className="sidebar-footer">
         <div className="sidebar-status-pill" title={statusText} aria-label={statusText}>
           <span className={`status-indicator${readyCount > 0 ? " ready" : ""}`} aria-hidden="true" />
-          {!collapsed && <span>{statusText}</span>}
+          <span className="sidebar-status-text">{statusText}</span>
         </div>
       </div>
     </aside>

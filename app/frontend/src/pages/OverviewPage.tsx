@@ -21,6 +21,9 @@ export function OverviewPage({
   const readyCount = status?.ready_checkpoints ?? 0;
   const totalCount = status?.total_checkpoints ?? 2;
   const checkpoints = status?.checkpoints ?? [];
+  const anyBackboneHashMismatch = Object.values(status?.runtime.backbones ?? {}).some(
+    (b) => b.present && b.sha256_verified === false,
+  );
   const vnTestCount = experiments?.dataset_vn.splits.find((s) => s.split === "test")?.All ?? 815;
   const reproImages = experiments?.reproduction_cvpr2023.total_images_per_qf ?? 50000;
 
@@ -154,14 +157,22 @@ export function OverviewPage({
 
         {checkpoints.length > 0 ? (
           <div className="grid-2">
-            {checkpoints.map((ckpt, idx) => (
+            {checkpoints.map((ckpt, idx) => {
+              const hashMismatch =
+                (ckpt.checkpoint_present && ckpt.sha256_verified === false) ||
+                anyBackboneHashMismatch;
+              return (
               <article key={ckpt.id} className="panel panel-stack panel-interactive">
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem 0.75rem", alignItems: "center", flexWrap: "wrap" }}>
                   <span className="card-index" style={{ marginBottom: 0 }}>
                     0{idx + 1} / CHECKPOINT
                   </span>
                   <span className={`badge ${ckpt.ready ? "badge-ready" : "badge-missing"}`}>
-                    {ckpt.ready ? "Sẵn sàng inference" : "Thiếu trọng số / môi trường"}
+                    {ckpt.ready
+                      ? "Sẵn sàng inference"
+                      : hashMismatch
+                        ? "Sai SHA-256"
+                        : "Thiếu trọng số / môi trường"}
                   </span>
                 </div>
                 <h3>{ckpt.name}</h3>
@@ -192,7 +203,8 @@ export function OverviewPage({
                   </button>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         ) : statusError ? (
           <div className="callout callout-danger" role="alert">
