@@ -255,6 +255,7 @@ input:focus-visible,
   background: var(--nav-active);
   color: var(--accent-hover);
   font-weight: 700;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .nav-icon {
@@ -481,6 +482,64 @@ input:focus-visible,
   letter-spacing: 0.06em;
   color: var(--muted);
   text-transform: uppercase;
+}
+
+/* Compact Hairline Context Strip (propagates Overview architectural rhythm to Inspect & Experiments) */
+.context-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0 0 var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--line);
+  box-shadow: var(--shadow-subtle);
+}
+
+.context-strip > div {
+  background: var(--surface);
+  padding: 0.85rem 1.15rem;
+  min-width: 0;
+}
+
+.context-strip small {
+  display: block;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 0.15rem;
+}
+
+.context-strip strong {
+  display: block;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.context-strip .context-meta {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.stagger-1 {
+  animation: fadeUp 240ms var(--ease) both;
+}
+
+.stagger-2 {
+  animation: fadeUp 240ms var(--ease) 60ms both;
+}
+
+.stagger-3 {
+  animation: fadeUp 240ms var(--ease) 120ms both;
 }
 
 /* Section & Grids */
@@ -854,6 +913,16 @@ input:focus-visible,
 .dropzone.dragging {
   border-color: var(--accent);
   background: #eaf3ee;
+}
+
+.dropzone.has-file {
+  border-style: solid;
+  border-color: var(--accent);
+  background: #eef5f1;
+}
+
+.chart-bar {
+  transition: width 240ms var(--ease), fill var(--dur-fast) var(--ease);
 }
 
 .dropzone input[type="file"] {
@@ -1356,7 +1425,8 @@ input:focus-visible,
     display: flex;
   }
 
-  .grid-3 {
+  .grid-3,
+  .context-strip {
     grid-template-columns: 1fr;
   }
 }
@@ -1378,11 +1448,13 @@ input:focus-visible,
     display: block;
   }
 
-  .stats-strip {
+  .stats-strip,
+  .context-strip {
     grid-template-columns: 1fr;
   }
 
-  .stats-strip > div {
+  .stats-strip > div,
+  .context-strip > div {
     padding: 0.85rem 1rem;
   }
 

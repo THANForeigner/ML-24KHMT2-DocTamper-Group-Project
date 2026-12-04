@@ -269,7 +269,7 @@ export function InspectPage({
 
   return (
     <div className="fade-in">
-      <header className="page-header">
+      <header className="page-header stagger-1">
         <span className="eyebrow">Phòng thí nghiệm / 01</span>
         <h1>Một tài liệu. Nhiều lớp tín hiệu.</h1>
         <p className="lead">
@@ -279,7 +279,29 @@ export function InspectPage({
         </p>
       </header>
 
-      <div className="inspect-layout">
+      <section className="context-strip stagger-2" aria-label="Tóm tắt phiên kiểm định">
+        <div>
+          <small>Checkpoint đang chọn</small>
+          <strong>{activeCkpt?.short_name ?? "DTD Fine-tuned (VN)"}</strong>
+          <span className="context-meta">
+            {activeCkpt?.ready ? "Sẵn sàng chạy suy luận" : "Chưa nạp trọng số cục bộ"}
+          </span>
+        </div>
+        <div>
+          <small>Đầu vào hợp lệ</small>
+          <strong>JPG · PNG · WEBP</strong>
+          <span className="context-meta">
+            Tối đa {maxMb} MB · {contract?.min_dimension ?? 32}–{contract?.max_dimension ?? 4096} px
+          </span>
+        </div>
+        <div>
+          <small>Cơ chế ghép ô &amp; DCT</small>
+          <strong>512×512 · Stride 384 px</strong>
+          <span className="context-meta">JPEG giữ DCT gốc; PNG/WEBP transcode Q95</span>
+        </div>
+      </section>
+
+      <div className="inspect-layout stagger-3">
         {/* LEFT COLUMN: INPUT & PARAMETERS */}
         <section className="panel panel-stack" aria-label="Thiết lập đầu vào kiểm định">
           <div>
@@ -332,7 +354,7 @@ export function InspectPage({
               )}
             </div>
             <div
-              className={`dropzone${dragging ? " dragging" : ""}`}
+              className={`dropzone${dragging ? " dragging" : ""}${file ? " has-file" : ""}`}
               onDragOver={(e) => {
                 e.preventDefault();
                 setDragging(true);

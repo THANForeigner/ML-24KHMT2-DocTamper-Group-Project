@@ -22,7 +22,7 @@ export function OverviewPage({
 
   return (
     <div>
-      <section className="hero" aria-label="Giới thiệu phòng thí nghiệm DocTamper">
+      <section className="hero stagger-1" aria-label="Giới thiệu phòng thí nghiệm DocTamper">
         <div className="hero-grid" aria-hidden="true" />
         <div className="hero-content">
           <div className="hero-kicker">
@@ -46,7 +46,7 @@ export function OverviewPage({
         </div>
       </section>
 
-      <section className="stats-strip" aria-label="Thông số tổng quan">
+      <section className="stats-strip stagger-2" aria-label="Thông số tổng quan">
         <div>
           <strong>
             {String(readyCount).padStart(2, "0")}
@@ -64,7 +64,7 @@ export function OverviewPage({
         </div>
       </section>
 
-      <section className="section-block">
+      <section className="section-block stagger-3">
         <div className="section-header">
           <span className="eyebrow">Lộ trình / 01</span>
           <h2>Bắt đầu từ một tài liệu hoặc bảng thực nghiệm</h2>
@@ -115,7 +115,7 @@ export function OverviewPage({
         </div>
       </section>
 
-      <section className="section-block">
+      <section className="section-block stagger-3">
         <div className="panel panel-stack">
           <div>
             <span className="card-index">KIẾN TRÚC HAI NHÁNH DTD · CVPR 2023</span>
@@ -129,7 +129,7 @@ export function OverviewPage({
         </div>
       </section>
 
-      <section className="section-block">
+      <section className="section-block stagger-3">
         <div className="section-header">
           <span className="eyebrow">Bộ sưu tập / 02</span>
           <h2>Hai checkpoint trong hệ thống DTD</h2>
@@ -182,7 +182,7 @@ export function OverviewPage({
         </div>
       </section>
 
-      <section className="section-block">
+      <section className="section-block stagger-3">
         <div className="callout">
           <strong>Lưu ý khoa học:</strong> Kết quả kiểm định từ DTD phản ánh dấu hiệu bất thường
           trên miền ảnh RGB và hệ số nén JPEG DCT, không thay thế giám định pháp y chính thức.

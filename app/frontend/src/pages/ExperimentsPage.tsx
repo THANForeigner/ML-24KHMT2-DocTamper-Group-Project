@@ -39,7 +39,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
 
   return (
     <div className={`fade-in${density === "compact" ? " density-compact" : ""}`}>
-      <header className="page-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
+      <header className="page-header stagger-1" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
         <div>
           <span className="eyebrow">Bảng đối chiếu / 02</span>
           <h1>Đặt các thực nghiệm cạnh nhau.</h1>
@@ -68,7 +68,25 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
         </div>
       </header>
 
-      <div className="callout callout-warn" style={{ marginBottom: "1.5rem" }}>
+      <section className="context-strip stagger-2" aria-label="Tóm tắt hai giao thức thực nghiệm">
+        <div>
+          <small>VN-DocTampered</small>
+          <strong>{experiments.dataset_vn.total_triplets.toLocaleString("vi-VN")} triplets</strong>
+          <span className="context-meta">815 ảnh test · Tổng hợp pixel toàn cục</span>
+        </div>
+        <div>
+          <small>Mô hình VN tốt nhất</small>
+          <strong>Epoch 27 · Val F1 0.7016</strong>
+          <span className="context-meta">Test F1 0.6915 · Clean FPR 12.27%</span>
+        </div>
+        <div>
+          <small>DocTamperV1 (CVPR 2023)</small>
+          <strong>{repro.total_images_per_qf.toLocaleString("vi-VN")} ảnh / mức QF</strong>
+          <span className="context-meta">A100-80GB · ~65 img/s · commit 2d533899</span>
+        </div>
+      </section>
+
+      <div className="callout callout-warn stagger-3" style={{ marginBottom: "1.5rem" }}>
         <strong>Lưu ý giao thức tính chỉ số:</strong> Số liệu tái lập CVPR 2023 dùng giao thức đánh
         giá gốc từ <code className="code-inline">qcf-568/DocTamper</code>, trong khi notebook tiếng
         Việt tổng hợp pixel TP/FP/FN toàn cục trên tập test. Không so sánh trực tiếp giá trị giữa
@@ -326,7 +344,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
           </div>
         </div>
 
-        <div className="table-wrap">
+        <div key={reproTab} className="table-wrap fade-in">
           {reproTab === "table3" && (
             <table className="data-table">
               <thead>

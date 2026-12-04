@@ -11,7 +11,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
   const width = 680;
   const rowHeight = 56;
   const padLeft = 152;
-  const padRight = 62;
+  const padRight = 72;
   const padTop = 18;
   const padBottom = 34;
   const chartWidth = width - padLeft - padRight;
@@ -108,7 +108,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
                 {row.label}
               </text>
 
-              <rect x={padLeft} y={y0} width={preW} height={15} rx="4" fill="#9bb5ae" />
+              <rect className="chart-bar" x={padLeft} y={y0} width={preW} height={15} rx="4" fill="#9bb5ae" />
               <text
                 x={padLeft + preW + 6}
                 y={y0 + 12}
@@ -120,6 +120,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
               </text>
 
               <rect
+                className="chart-bar"
                 x={padLeft}
                 y={y0 + 19}
                 width={ftW}
