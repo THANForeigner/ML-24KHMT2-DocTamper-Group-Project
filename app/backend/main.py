@@ -16,7 +16,7 @@ from typing import Any
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
@@ -460,12 +460,14 @@ def create_app(
         if assets_dir.is_dir():
             app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
-        @app.get("/{full_path:path}")
-        def serve_spa(full_path: str) -> FileResponse:
+        @app.get("/{full_path:path}", response_model=None)
+        def serve_spa(full_path: str) -> Response:
             if "\x00" in full_path:
                 raise HTTPException(status_code=404, detail="Resource not found.")
             if full_path == "api" or full_path.startswith("api/"):
                 raise HTTPException(status_code=404, detail="API endpoint not found.")
+            if full_path == "favicon.ico":
+                return Response(status_code=204)
             if full_path:
                 try:
                     candidate = (dist_root / full_path).resolve()

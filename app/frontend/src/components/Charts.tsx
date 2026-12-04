@@ -9,8 +9,9 @@ interface ComparisonBarChartProps {
 
 export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
   const [hovered, setHovered] = useState<string | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
   const width = 680;
-  const rowHeight = 56;
+  const rowHeight = 64;
   const padLeft = 152;
   const padRight = 72;
   const padTop = 18;
@@ -19,7 +20,12 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
   const height = padTop + rows.length * rowHeight + padBottom;
   const ticks = [0, 0.25, 0.5, 0.75, 1.0];
 
-  const activeRow = rows.find((r) => r.category === hovered);
+  const activeCategory = hovered ?? pinned;
+  const activeRow = rows.find((r) => r.category === activeCategory);
+
+  const togglePinned = (category: string) => {
+    setPinned((prev) => (prev === category ? null : category));
+  };
 
   return (
     <div className="chart-block">
@@ -43,7 +49,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
               {(activeRow.finetuned[metric] - activeRow.pretrained[metric]).toFixed(4)})
             </>
           ) : (
-            <span>Di chuột lên từng nhóm để xem độ chênh lệch chi tiết</span>
+            <span>Di chuột, nhấn hoặc dùng Tab lên từng nhóm để xem độ chênh lệch</span>
           )}
         </div>
       </div>
@@ -79,25 +85,36 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
           const ftVal = row.finetuned[metric];
           const preW = Math.max(2, preVal * chartWidth);
           const ftW = Math.max(2, ftVal * chartWidth);
-          const isHot = hovered === row.category;
+          const isHot = activeCategory === row.category;
 
           return (
             <g
               key={row.category}
+              tabIndex={0}
+              role="button"
+              aria-pressed={pinned === row.category}
+              aria-label={`${row.label}: Pretrained ${metric.toUpperCase()} ${preVal.toFixed(4)}, Fine-tuned ${ftVal.toFixed(4)}`}
               onMouseEnter={() => setHovered(row.category)}
               onMouseLeave={() => setHovered(null)}
+              onFocus={() => setHovered(row.category)}
+              onBlur={() => setHovered(null)}
+              onClick={() => togglePinned(row.category)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  togglePinned(row.category);
+                }
+              }}
               style={{ cursor: "pointer" }}
             >
-              {isHot && (
-                <rect
-                  x={4}
-                  y={y0 - 6}
-                  width={width - 8}
-                  height={46}
-                  rx="8"
-                  fill="#eef4f1"
-                />
-              )}
+              <rect
+                x={4}
+                y={y0 - 10}
+                width={width - 8}
+                height={58}
+                rx="8"
+                fill={isHot ? "#eef4f1" : "transparent"}
+              />
               <text
                 x={padLeft - 12}
                 y={y0 + 21}
@@ -154,6 +171,7 @@ interface RobustnessLineChartProps {
 
 export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [pinnedIdx, setPinnedIdx] = useState<number | null>(null);
   const width = 460;
   const height = 240;
   const pad = { top: 28, right: 24, bottom: 38, left: 52 };
@@ -169,7 +187,12 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
 
   const f1Points = rows.map((r, i) => `${xAt(i)},${yAt(r.f1)}`).join(" ");
   const iouPoints = rows.map((r, i) => `${xAt(i)},${yAt(r.iou)}`).join(" ");
-  const active = hoveredIdx !== null ? rows[hoveredIdx] : null;
+  const activeIdx = hoveredIdx ?? pinnedIdx;
+  const active = activeIdx !== null ? rows[activeIdx] : null;
+
+  const togglePinnedIdx = (idx: number) => {
+    setPinnedIdx((prev) => (prev === idx ? null : idx));
+  };
 
   return (
     <div className="chart-block">
@@ -192,7 +215,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
               {active.recall.toFixed(4)}
             </>
           ) : (
-            <span>Di chuột lên từng mốc nén</span>
+            <span>Di chuột, nhấn hoặc dùng Tab lên từng mốc nén</span>
           )}
         </div>
       </div>
@@ -224,12 +247,25 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
 
         {rows.map((r, i) => {
           const x = xAt(i);
-          const isHot = hoveredIdx === i;
+          const isHot = activeIdx === i;
           return (
             <g
               key={r.quality}
+              tabIndex={0}
+              role="button"
+              aria-pressed={pinnedIdx === i}
+              aria-label={`${r.quality}: F1 ${r.f1.toFixed(4)}, IoU ${r.iou.toFixed(4)}`}
               onMouseEnter={() => setHoveredIdx(i)}
               onMouseLeave={() => setHoveredIdx(null)}
+              onFocus={() => setHoveredIdx(i)}
+              onBlur={() => setHoveredIdx(null)}
+              onClick={() => togglePinnedIdx(i)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  togglePinnedIdx(i);
+                }
+              }}
               style={{ cursor: "pointer" }}
             >
               <rect x={x - 36} y={pad.top} width={72} height={plotH} fill="transparent" />
@@ -310,6 +346,7 @@ interface TrainingCurveChartProps {
 
 export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
   const [hoveredEpoch, setHoveredEpoch] = useState<number | null>(null);
+  const [pinnedEpoch, setPinnedEpoch] = useState<number | null>(null);
   const width = 680;
   const height = 256;
   const pad = { top: 28, right: 28, bottom: 40, left: 54 };
@@ -326,7 +363,29 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
   const iouLine = history.map((h) => `${xAt(h.epoch)},${yAt(h.val_iou)}`).join(" ");
   const lossLine = history.map((h) => `${xAt(h.epoch)},${yAt(h.train_loss)}`).join(" ");
   const bestEpoch = history.reduce((acc, cur) => (cur.val_f1 > acc.val_f1 ? cur : acc), history[0]);
-  const active = history.find((h) => h.epoch === hoveredEpoch) ?? bestEpoch;
+  const selectedEpoch = hoveredEpoch ?? pinnedEpoch;
+  const active = history.find((h) => h.epoch === selectedEpoch) ?? bestEpoch;
+
+  const selectEpochFromClientX = (svgEl: SVGSVGElement, clientX: number, pin: boolean) => {
+    const rect = svgEl.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const svgX = ((clientX - rect.left) / rect.width) * width;
+    const minX = pad.left + insetX;
+    const ratio = Math.min(1, Math.max(0, (svgX - minX) / Math.max(1, innerW)));
+    const idx = Math.round(ratio * (history.length - 1));
+    const chosen = history[idx]?.epoch ?? bestEpoch.epoch;
+    if (pin) {
+      setPinnedEpoch(chosen);
+    } else {
+      setHoveredEpoch(chosen);
+    }
+  };
+
+  const stepEpoch = (delta: number) => {
+    const cur = selectedEpoch ?? bestEpoch.epoch;
+    const next = Math.min(maxEpoch, Math.max(1, cur + delta));
+    setPinnedEpoch(next);
+  };
 
   return (
     <div className="chart-block">
@@ -403,22 +462,45 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
           strokeDasharray="3 3"
         />
 
-        {history.map((h) => {
-          const x = xAt(h.epoch);
-          return (
-            <rect
-              key={h.epoch}
-              x={x - plotW / 60}
-              y={pad.top}
-              width={plotW / 30}
-              height={plotH}
-              fill="transparent"
-              style={{ cursor: "pointer" }}
-              onMouseEnter={() => setHoveredEpoch(h.epoch)}
-              onMouseLeave={() => setHoveredEpoch(null)}
-            />
-          );
-        })}
+        <rect
+          tabIndex={0}
+          role="slider"
+          aria-label="Chọn epoch trên đường cong huấn luyện bằng phím mũi tên trái phải hoặc chạm"
+          aria-valuemin={1}
+          aria-valuemax={maxEpoch}
+          aria-valuenow={active.epoch}
+          aria-valuetext={`Epoch ${active.epoch}: Val F1 ${active.val_f1.toFixed(4)}, Val IoU ${active.val_iou.toFixed(4)}, Loss ${active.train_loss.toFixed(4)}`}
+          x={pad.left}
+          y={pad.top}
+          width={plotW}
+          height={plotH}
+          fill="transparent"
+          style={{ cursor: "pointer" }}
+          onMouseMove={(e) => {
+            const svg = e.currentTarget.ownerSVGElement;
+            if (svg) selectEpochFromClientX(svg, e.clientX, false);
+          }}
+          onMouseLeave={() => setHoveredEpoch(null)}
+          onClick={(e) => {
+            const svg = e.currentTarget.ownerSVGElement;
+            if (svg) selectEpochFromClientX(svg, e.clientX, true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              stepEpoch(-1);
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              stepEpoch(1);
+            } else if (e.key === "Home") {
+              e.preventDefault();
+              setPinnedEpoch(1);
+            } else if (e.key === "End") {
+              e.preventDefault();
+              setPinnedEpoch(maxEpoch);
+            }
+          }}
+        />
 
         <circle
           cx={xAt(active.epoch)}

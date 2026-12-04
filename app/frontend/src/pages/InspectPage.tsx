@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ApiError, runInspection } from "../api";
 import {
   DtdPipelineGraphic,
@@ -127,7 +127,9 @@ export function InspectPage({
   const [viewerMode, setViewerMode] = useState<ViewerMode>("overlay");
   const [compareSplit, setCompareSplit] = useState<number>(50);
   const [zoomFull, setZoomFull] = useState<boolean>(false);
-  const [copiedSetup, setCopiedSetup] = useState<boolean>(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const compareContainerRef = useRef<HTMLDivElement | null>(null);
+  const draggingCompareRef = useRef(false);
 
   useEffect(() => {
     setMachine((prev) =>
@@ -312,13 +314,59 @@ export function InspectPage({
   }
 
   async function handleCopySetup() {
+    const showStatus = (next: "copied" | "failed") => {
+      setCopyState(next);
+      window.setTimeout(() => setCopyState("idle"), next === "copied" ? 1800 : 2200);
+    };
     try {
-      await navigator.clipboard.writeText(SETUP_SNIPPET);
-      setCopiedSetup(true);
-      window.setTimeout(() => setCopiedSetup(false), 1800);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(SETUP_SNIPPET);
+        showStatus("copied");
+        return;
+      }
+      throw new Error("Clipboard API unavailable");
     } catch {
-      // clipboard permission fallback
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = SETUP_SNIPPET;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        showStatus(ok ? "copied" : "failed");
+      } catch {
+        showStatus("failed");
+      }
     }
+  }
+
+  function updateCompareFromClientX(clientX: number) {
+    const el = compareContainerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.round(Math.min(100, Math.max(0, ((clientX - rect.left) / rect.width) * 100)));
+    setCompareSplit(pct);
+  }
+
+  function handleComparePointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    draggingCompareRef.current = true;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    updateCompareFromClientX(e.clientX);
+  }
+
+  function handleComparePointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!draggingCompareRef.current) return;
+    updateCompareFromClientX(e.clientX);
+  }
+
+  function handleComparePointerUp(e: ReactPointerEvent<HTMLDivElement>) {
+    if (!draggingCompareRef.current) return;
+    draggingCompareRef.current = false;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
   }
 
   const runtimeChecks = useMemo(() => {
@@ -373,7 +421,7 @@ export function InspectPage({
   return (
     <div className="fade-in">
       <header className="page-header stagger-1">
-        <span className="eyebrow">Phòng thí nghiệm / 01</span>
+        <span className="eyebrow">Phòng thí nghiệm · 02 / 03</span>
         <h1>Một tài liệu. Nhiều lớp tín hiệu.</h1>
         <p className="lead">
           Chọn checkpoint DTD và tải ảnh tài liệu để chạy kiểm định thật trên cả kênh RGB và hệ số
@@ -725,28 +773,43 @@ export function InspectPage({
 
               {viewerMode === "compare" ? (
                 <div className="panel-stack" style={{ gap: "0.65rem" }}>
-                  <div className="compare-container">
-                    <span className="compare-pill left">Chồng lớp DTD</span>
-                    <span className="compare-pill right">Ảnh gốc</span>
-                    <img
-                      className="compare-base"
-                      src={`data:image/png;base64,${result.original_png_b64}`}
-                      alt="Ảnh gốc"
-                    />
+                  <div className="compare-stage">
                     <div
-                      className="compare-overlay-clip"
-                      style={{ clipPath: `inset(0 ${100 - compareSplit}% 0 0)` }}
+                      ref={compareContainerRef}
+                      className="compare-container"
+                      onPointerDown={handleComparePointerDown}
+                      onPointerMove={handleComparePointerMove}
+                      onPointerUp={handleComparePointerUp}
+                      onPointerCancel={handleComparePointerUp}
                     >
+                      <span className="compare-pill left">Chồng lớp DTD</span>
+                      <span className="compare-pill right">Ảnh gốc</span>
                       <img
-                        src={`data:image/png;base64,${result.overlay_png_b64}`}
-                        alt="Ảnh chồng lớp nghi ngờ giả mạo"
+                        className="compare-base"
+                        src={`data:image/png;base64,${result.original_png_b64}`}
+                        alt="Ảnh gốc"
+                        draggable={false}
                       />
+                      <div
+                        className="compare-overlay-clip"
+                        style={{ clipPath: `inset(0 ${100 - compareSplit}% 0 0)` }}
+                      >
+                        <img
+                          src={`data:image/png;base64,${result.overlay_png_b64}`}
+                          alt="Ảnh chồng lớp nghi ngờ giả mạo"
+                          draggable={false}
+                        />
+                      </div>
+                      <div className="compare-divider" style={{ left: `${compareSplit}%` }}>
+                        <span className="compare-handle" aria-hidden="true">
+                          ↔
+                        </span>
+                      </div>
                     </div>
-                    <div className="compare-divider" style={{ left: `${compareSplit}%` }} />
                   </div>
                   <div className="field">
                     <label htmlFor="compare-slider">
-                      <span>Trượt so sánh (dùng chuột hoặc phím mũi tên)</span>
+                      <span>Kéo trực tiếp trên ảnh hoặc trượt bằng chuột / phím mũi tên</span>
                       <code className="code-inline">{compareSplit}%</code>
                     </label>
                     <input
@@ -840,8 +903,14 @@ export function InspectPage({
                       className="btn btn-secondary btn-sm"
                       onClick={() => void handleCopySetup()}
                     >
-                      {copiedSetup ? <IconCheck width={15} height={15} /> : <IconCopy width={15} height={15} />}
-                      <span>{copiedSetup ? "Đã sao chép" : "Sao chép lệnh"}</span>
+                      {copyState === "copied" ? <IconCheck width={15} height={15} /> : <IconCopy width={15} height={15} />}
+                      <span>
+                        {copyState === "copied"
+                          ? "Đã sao chép"
+                          : copyState === "failed"
+                            ? "Sao chép thất bại"
+                            : "Sao chép lệnh"}
+                      </span>
                     </button>
                   </div>
                   <p style={{ marginTop: "0.4rem" }}>

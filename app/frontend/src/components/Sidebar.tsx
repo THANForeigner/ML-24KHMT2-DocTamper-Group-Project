@@ -15,6 +15,8 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   readyCount: number;
   totalCount: number;
+  statusLoaded?: boolean;
+  statusError?: string | null;
 }
 
 const NAV_ITEMS: Array<{
@@ -50,8 +52,14 @@ export function Sidebar({
   onToggleCollapse,
   readyCount,
   totalCount,
+  statusLoaded = false,
+  statusError = null,
 }: SidebarProps) {
-  const statusText = `${readyCount} / ${totalCount} checkpoint sẵn sàng`;
+  const statusText = statusLoaded
+    ? `${readyCount} / ${totalCount} checkpoint sẵn sàng`
+    : statusError
+      ? "Mất kết nối API"
+      : "Đang kiểm tra trạng thái...";
 
   return (
     <aside className={`sidebar${collapsed ? " collapsed" : ""}`} aria-label="Điều hướng chính">

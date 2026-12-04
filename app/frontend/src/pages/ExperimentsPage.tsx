@@ -63,33 +63,13 @@ export function ExperimentsPage({
 
   return (
     <div className={`fade-in${density === "compact" ? " density-compact" : ""}`}>
-      <header className="page-header stagger-1" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem", flexWrap: "wrap" }}>
-        <div>
-          <span className="eyebrow">Bảng đối chiếu / 02</span>
-          <h1>Đặt các thực nghiệm cạnh nhau.</h1>
-          <p className="lead">
-            Tổng hợp toàn bộ số liệu thực nghiệm trích trực tiếp từ hai notebook của nhóm trên
-            VN-DocTampered và bộ DocTamperV1 (CVPR 2023).
-          </p>
-        </div>
-        <div className="tab-bar" role="group" aria-label="Mật độ bảng số liệu">
-          <button
-            type="button"
-            className={`tab-btn${density === "comfortable" ? " active" : ""}`}
-            aria-pressed={density === "comfortable"}
-            onClick={() => setDensity("comfortable")}
-          >
-            Thoải mái
-          </button>
-          <button
-            type="button"
-            className={`tab-btn${density === "compact" ? " active" : ""}`}
-            aria-pressed={density === "compact"}
-            onClick={() => setDensity("compact")}
-          >
-            Gọn
-          </button>
-        </div>
+      <header className="page-header stagger-1">
+        <span className="eyebrow">Bảng đối chiếu · 03 / 03</span>
+        <h1>Đặt các thực nghiệm cạnh nhau.</h1>
+        <p className="lead">
+          Tổng hợp toàn bộ số liệu thực nghiệm trích trực tiếp từ hai notebook của nhóm trên
+          VN-DocTampered và bộ DocTamperV1 (CVPR 2023).
+        </p>
       </header>
 
       <div className="callout callout-warn stagger-2" style={{ marginBottom: "1.5rem" }}>
@@ -152,6 +132,33 @@ export function ExperimentsPage({
         </div>
 
         <ComparisonBarChart rows={experiments.vn_comparison} metric={metric} />
+
+        <div className="table-toolbar">
+          <span className="card-index" style={{ marginBottom: 0 }}>
+            BẢNG SỐ LIỆU CHI TIẾT
+          </span>
+          <div className="density-control">
+            <span className="density-label">Mật độ bảng:</span>
+            <div className="tab-bar" role="group" aria-label="Mật độ bảng số liệu">
+              <button
+                type="button"
+                className={`tab-btn${density === "comfortable" ? " active" : ""}`}
+                aria-pressed={density === "comfortable"}
+                onClick={() => setDensity("comfortable")}
+              >
+                Thoải mái
+              </button>
+              <button
+                type="button"
+                className={`tab-btn${density === "compact" ? " active" : ""}`}
+                aria-pressed={density === "compact"}
+                onClick={() => setDensity("compact")}
+              >
+                Gọn
+              </button>
+            </div>
+          </div>
+        </div>
 
         <ScrollableBox className="table-wrap" cueText="Vuốt ngang để xem thêm cột số liệu →">
           <table className="data-table">
@@ -237,7 +244,7 @@ export function ExperimentsPage({
         <section className="panel panel-stack">
           <div>
             <span className="card-index">03 / BÁO ĐỘNG GIẢ TRÊN ẢNH SẠCH</span>
-            <h3>False Positive Analysis (Originals)</h3>
+            <h3>Phân tích báo động giả trên ảnh sạch</h3>
             <p className="caption">{experiments.vn_clean_fpr.evaluated_checkpoint}</p>
           </div>
 
@@ -271,8 +278,8 @@ export function ExperimentsPage({
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Split</th>
-                    <th className="num">CopyMove</th>
+                    <th>Tập dữ liệu</th>
+                    <th className="num">Copy-Move</th>
                     <th className="num">Generation</th>
                     <th className="num">Splicing</th>
                     <th className="num">Tổng</th>
@@ -282,7 +289,15 @@ export function ExperimentsPage({
                   {experiments.dataset_vn.splits.map((s) => (
                     <tr key={s.split}>
                       <td>
-                        <strong>{s.split}</strong>
+                        <strong>
+                          {s.split === "train"
+                            ? "Train"
+                            : s.split === "val"
+                              ? "Val"
+                              : s.split === "test"
+                                ? "Test"
+                                : s.split}
+                        </strong>
                       </td>
                       <td className="num">{s.CopyMove}</td>
                       <td className="num">{s.Generation}</td>

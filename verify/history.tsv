@@ -56,3 +56,9 @@ ts	id	event	commit	hash	note	result
 2026-12-04T07:39:50Z	inspection-liveness	sync	7db428d	3c99ce5c740cb9a0	Verified liveness holds with clientValidationError action (R2 F1)	holds
 2026-12-04T07:39:50Z	tiling-and-validation	sync	7db428d	5080083b3ee39131	Added null-byte 404 guard, recent_runs_lock, and clean oversized 400 message in app/backend/main.py (R2 F3/F5/F7)	holds
 2026-12-04T07:39:50Z	frontend-backend-seam	sync	7db428d	317a89297a50f0b7	Verified frontend-backend seam holds after R2 fixes	holds
+2026-12-04T07:56:26Z	inspection-state-machine	run	8f2d7d7	3c99ce5c740cb9a0	exit 0, 6.2 s	holds
+2026-12-04T07:56:32Z	inspection-liveness	run	8f2d7d7	3c99ce5c740cb9a0	exit 0, 6.5 s	holds
+2026-12-04T07:56:39Z	tiling-and-validation	run	8f2d7d7	32ed7183cfe57cbc	exit 0, 0.4 s	holds
+2026-12-04T07:56:39Z	frontend-backend-seam	run	8f2d7d7	194ea762a954ad43	exit 0, 0.4 s	holds
+2026-12-04T07:56:40Z	tiling-and-validation	sync	8f2d7d7	32ed7183cfe57cbc	Return HTTP 204 for /favicon.ico in serve_spa (R3 F11)	holds
+2026-12-04T07:56:40Z	frontend-backend-seam	sync	8f2d7d7	194ea762a954ad43	Verified seam after R3 UI/UX fixes	holds

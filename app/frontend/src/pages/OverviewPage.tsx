@@ -3,16 +3,20 @@ import type { ExperimentsData, NavSection, SystemStatus } from "../types";
 
 interface OverviewPageProps {
   status: SystemStatus | null;
+  statusError?: string | null;
   experiments: ExperimentsData | null;
   onNavigate: (section: NavSection) => void;
   onSelectCheckpoint: (checkpointId: string) => void;
+  onRetryStatus?: () => void;
 }
 
 export function OverviewPage({
   status,
+  statusError = null,
   experiments,
   onNavigate,
   onSelectCheckpoint,
+  onRetryStatus,
 }: OverviewPageProps) {
   const readyCount = status?.ready_checkpoints ?? 0;
   const totalCount = status?.total_checkpoints ?? 2;
@@ -48,11 +52,20 @@ export function OverviewPage({
 
       <section className="stats-strip stagger-2" aria-label="Thông số tổng quan">
         <div>
-          <strong>
-            {String(readyCount).padStart(2, "0")}
-            <span> / {String(totalCount).padStart(2, "0")}</span>
-          </strong>
-          <small>CHECKPOINT SẴN SÀNG</small>
+          {status ? (
+            <>
+              <strong>
+                {String(readyCount).padStart(2, "0")}
+                <span> / {String(totalCount).padStart(2, "0")}</span>
+              </strong>
+              <small>CHECKPOINT SẴN SÀNG</small>
+            </>
+          ) : (
+            <>
+              <strong>{statusError ? "—" : "…"}</strong>
+              <small>{statusError ? "MẤT KẾT NỐI API" : "ĐANG KIỂM TRA CHECKPOINT"}</small>
+            </>
+          )}
         </div>
         <div>
           <strong>{vnTestCount.toLocaleString("vi-VN")}</strong>
@@ -139,47 +152,74 @@ export function OverviewPage({
           </p>
         </div>
 
-        <div className="grid-2">
-          {checkpoints.map((ckpt, idx) => (
-            <article key={ckpt.id} className="panel panel-stack panel-interactive">
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem 0.75rem", alignItems: "center", flexWrap: "wrap" }}>
-                <span className="card-index" style={{ marginBottom: 0 }}>
-                  0{idx + 1} / CHECKPOINT
-                </span>
-                <span className={`badge ${ckpt.ready ? "badge-ready" : "badge-missing"}`}>
-                  {ckpt.ready ? "Sẵn sàng inference" : "Thiếu trọng số / môi trường"}
-                </span>
-              </div>
-              <h3>{ckpt.name}</h3>
-              <p className="section-note">{ckpt.description}</p>
-              <div className="meta-grid">
-                <div className="meta-item">
-                  <span>Tệp trọng số</span>
-                  <strong>
-                    <code className="code-inline">{ckpt.filename}</code>
-                  </strong>
+        {checkpoints.length > 0 ? (
+          <div className="grid-2">
+            {checkpoints.map((ckpt, idx) => (
+              <article key={ckpt.id} className="panel panel-stack panel-interactive">
+                <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem 0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+                  <span className="card-index" style={{ marginBottom: 0 }}>
+                    0{idx + 1} / CHECKPOINT
+                  </span>
+                  <span className={`badge ${ckpt.ready ? "badge-ready" : "badge-missing"}`}>
+                    {ckpt.ready ? "Sẵn sàng inference" : "Thiếu trọng số / môi trường"}
+                  </span>
                 </div>
-                <div className="meta-item">
-                  <span>Tóm tắt đánh giá</span>
-                  <strong>{ckpt.test_summary}</strong>
+                <h3>{ckpt.name}</h3>
+                <p className="section-note">{ckpt.description}</p>
+                <div className="meta-grid">
+                  <div className="meta-item">
+                    <span>Tệp trọng số</span>
+                    <strong>
+                      <code className="code-inline">{ckpt.filename}</code>
+                    </strong>
+                  </div>
+                  <div className="meta-item">
+                    <span>Tóm tắt đánh giá</span>
+                    <strong>{ckpt.test_summary}</strong>
+                  </div>
                 </div>
-              </div>
-              <div className="panel-actions">
+                <div className="panel-actions">
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      onSelectCheckpoint(ckpt.id);
+                      onNavigate("inspect");
+                    }}
+                  >
+                    <span>Chọn để kiểm định</span>
+                    <IconArrowRight className="btn-arrow" />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : statusError ? (
+          <div className="callout callout-danger" role="alert">
+            <strong>Không thể tải danh sách checkpoint DTD:</strong> {statusError}
+            {onRetryStatus && (
+              <div style={{ marginTop: "0.75rem" }}>
                 <button
                   type="button"
                   className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    onSelectCheckpoint(ckpt.id);
-                    onNavigate("inspect");
-                  }}
+                  onClick={onRetryStatus}
                 >
-                  <span>Chọn để kiểm định</span>
-                  <IconArrowRight className="btn-arrow" />
+                  Thử kết nối lại
                 </button>
               </div>
-            </article>
-          ))}
-        </div>
+            )}
+          </div>
+        ) : (
+          <div className="grid-2" aria-busy="true" aria-label="Đang tải danh sách checkpoint">
+            {[0, 1].map((idx) => (
+              <div key={idx} className="panel panel-stack">
+                <div className="skeleton-line" style={{ width: "42%" }} />
+                <div className="skeleton-line" style={{ width: "75%", height: "1.35rem" }} />
+                <div className="skeleton-line" style={{ width: "92%" }} />
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       <section className="section-block stagger-3">

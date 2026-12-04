@@ -30,7 +30,10 @@ export function App() {
     if (window.location.hash !== nextHash) {
       window.history.pushState(null, "", nextHash);
     }
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    const reduceMotion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   }, []);
 
   useEffect(() => {
@@ -99,6 +102,8 @@ export function App() {
         onToggleCollapse={() => setCollapsed((v) => !v)}
         readyCount={status?.ready_checkpoints ?? 0}
         totalCount={status?.total_checkpoints ?? 2}
+        statusLoaded={status !== null}
+        statusError={statusError}
       />
 
       <main className="main-content">
@@ -132,9 +137,11 @@ export function App() {
           {section === "overview" && (
             <OverviewPage
               status={status}
+              statusError={statusError}
               experiments={experiments}
               onNavigate={navigate}
               onSelectCheckpoint={setSelectedCheckpointId}
+              onRetryStatus={retryAll}
             />
           )}
 
