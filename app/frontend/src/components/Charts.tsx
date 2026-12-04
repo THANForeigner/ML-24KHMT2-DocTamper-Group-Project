@@ -61,7 +61,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
                 x={x}
                 y={height - 10}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fill="#536570"
                 fontFamily="Space Grotesk, sans-serif"
               >
@@ -111,7 +111,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
               <text
                 x={padLeft + preW + 6}
                 y={y0 + 12}
-                fontSize="11"
+                fontSize="12"
                 fill="#536570"
                 fontFamily="Space Grotesk, sans-serif"
               >
@@ -129,7 +129,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
               <text
                 x={padLeft + ftW + 6}
                 y={y0 + 31}
-                fontSize="11"
+                fontSize="12"
                 fontWeight="700"
                 fill="#0b4e49"
                 fontFamily="Space Grotesk, sans-serif"
@@ -202,7 +202,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
               x={pad.left - 8}
               y={yAt(v) + 4}
               textAnchor="end"
-              fontSize="11"
+              fontSize="12"
               fill="#536570"
               fontFamily="Space Grotesk, sans-serif"
             >
@@ -248,7 +248,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
                 x={x}
                 y={yAt(r.f1) - 10}
                 textAnchor="middle"
-                fontSize="11"
+                fontSize="12"
                 fontWeight="700"
                 fill="#0b4e49"
                 fontFamily="Space Grotesk, sans-serif"
@@ -268,7 +268,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
                 x={x}
                 y={yAt(r.iou) + 17}
                 textAnchor="middle"
-                fontSize="10.5"
+                fontSize="12"
                 fontWeight="700"
                 fill="#b45b20"
                 fontFamily="Space Grotesk, sans-serif"
@@ -280,7 +280,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
                 x={x}
                 y={height - 10}
                 textAnchor="middle"
-                fontSize="11.5"
+                fontSize="12"
                 fontWeight="600"
                 fill="#172c35"
                 fontFamily="Space Grotesk, sans-serif"
@@ -354,7 +354,7 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
               x={pad.left - 8}
               y={yAt(v) + 4}
               textAnchor="end"
-              fontSize="11"
+              fontSize="12"
               fill="#536570"
               fontFamily="Space Grotesk, sans-serif"
             >
@@ -369,7 +369,7 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
             x={xAt(ep)}
             y={height - 10}
             textAnchor="middle"
-            fontSize="11"
+            fontSize="12"
             fill="#536570"
             fontFamily="Space Grotesk, sans-serif"
           >
@@ -420,7 +420,7 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
           x={active.epoch > 22 ? xAt(active.epoch) - 10 : xAt(active.epoch) + 10}
           y={yAt(active.val_f1) - 10}
           textAnchor={active.epoch > 22 ? "end" : "start"}
-          fontSize="11"
+          fontSize="12"
           fontWeight="700"
           fill="#b45b20"
           fontFamily="Space Grotesk, sans-serif"
