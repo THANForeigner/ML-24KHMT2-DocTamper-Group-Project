@@ -4,6 +4,7 @@ import {
   RobustnessLineChart,
   TrainingCurveChart,
 } from "../components/Charts";
+import { ScrollableBox } from "../components/ScrollableBox";
 import type { ExperimentsData, SystemStatus } from "../types";
 
 interface ExperimentsPageProps {
@@ -68,25 +69,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
         </div>
       </header>
 
-      <section className="context-strip stagger-2" aria-label="Tóm tắt hai giao thức thực nghiệm">
-        <div>
-          <small>VN-DocTampered</small>
-          <strong>{experiments.dataset_vn.total_triplets.toLocaleString("vi-VN")} triplets</strong>
-          <span className="context-meta">815 ảnh test · Tổng hợp pixel toàn cục</span>
-        </div>
-        <div>
-          <small>Mô hình VN tốt nhất</small>
-          <strong>Epoch 27 · Val F1 0.7016</strong>
-          <span className="context-meta">Test F1 0.6915 · Clean FPR 12.27%</span>
-        </div>
-        <div>
-          <small>DocTamperV1 (CVPR 2023)</small>
-          <strong>{repro.total_images_per_qf.toLocaleString("vi-VN")} ảnh / mức QF</strong>
-          <span className="context-meta">A100-80GB · ~65 img/s · commit 2d533899</span>
-        </div>
-      </section>
-
-      <div className="callout callout-warn stagger-3" style={{ marginBottom: "1.5rem" }}>
+      <div className="callout callout-warn stagger-2" style={{ marginBottom: "1.5rem" }}>
         <strong>Lưu ý giao thức tính chỉ số:</strong> Số liệu tái lập CVPR 2023 dùng giao thức đánh
         giá gốc từ <code className="code-inline">qcf-568/DocTamper</code>, trong khi notebook tiếng
         Việt tổng hợp pixel TP/FP/FN toàn cục trên tập test. Không so sánh trực tiếp giá trị giữa
@@ -147,7 +130,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
 
         <ComparisonBarChart rows={experiments.vn_comparison} metric={metric} />
 
-        <div className="table-wrap">
+        <ScrollableBox className="table-wrap" cueText="Vuốt ngang để xem thêm cột số liệu →">
           <table className="data-table">
             <thead>
               <tr>
@@ -185,8 +168,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
               })}
             </tbody>
           </table>
-        </div>
-        <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem thêm cột số liệu →</span>
+        </ScrollableBox>
       </section>
 
       {/* SECTION 02: ROBUSTNESS & FALSE POSITIVES */}
@@ -198,7 +180,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
             <p className="caption">{experiments.vn_robustness_jpeg.evaluated_checkpoint}</p>
           </div>
           <RobustnessLineChart rows={experiments.vn_robustness_jpeg.rows} />
-          <div className="table-wrap">
+          <ScrollableBox className="table-wrap" cueText="Vuốt ngang để xem thêm cột →">
             <table className="data-table">
               <thead>
                 <tr>
@@ -225,8 +207,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
                 ))}
               </tbody>
             </table>
-          </div>
-          <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem thêm cột →</span>
+          </ScrollableBox>
           <p className="caption">{experiments.vn_robustness_jpeg.caveat}</p>
         </section>
 
@@ -263,7 +244,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
 
           <div>
             <span className="card-index">PHÂN BỐ TẬP VN-DOCTAMPERED</span>
-            <div className="table-wrap">
+            <ScrollableBox className="table-wrap" cueText="Vuốt ngang để xem thêm cột →">
               <table className="data-table">
                 <thead>
                   <tr>
@@ -290,8 +271,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
                   ))}
                 </tbody>
               </table>
-            </div>
-            <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem thêm cột →</span>
+            </ScrollableBox>
           </div>
         </section>
       </div>
@@ -344,7 +324,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
           </div>
         </div>
 
-        <div key={reproTab} className="table-wrap fade-in">
+        <ScrollableBox key={reproTab} className="table-wrap fade-in" cueText="Vuốt ngang để xem toàn bộ bảng tái lập →">
           {reproTab === "table3" && (
             <table className="data-table">
               <thead>
@@ -447,8 +427,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
               </tbody>
             </table>
           )}
-        </div>
-        <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem toàn bộ bảng tái lập →</span>
+        </ScrollableBox>
       </section>
 
       {/* SECTION 05: APPLICATION CONTRIBUTION & LIVE TELEMETRY */}

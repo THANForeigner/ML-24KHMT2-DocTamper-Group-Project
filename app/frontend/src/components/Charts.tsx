@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ExperimentsData } from "../types";
+import { ScrollableBox } from "./ScrollableBox";
 
 interface ComparisonBarChartProps {
   rows: ExperimentsData["vn_comparison"];
@@ -46,7 +47,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
           )}
         </div>
       </div>
-      <div className="chart-scroll-wrap">
+      <ScrollableBox className="chart-scroll-wrap" cueText="Vuốt ngang để xem đầy đủ biểu đồ →">
         <svg
           className="chart-svg"
           viewBox={`0 0 ${width} ${height}`}
@@ -142,8 +143,7 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
           );
         })}
       </svg>
-      </div>
-      <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem đầy đủ biểu đồ →</span>
+      </ScrollableBox>
     </div>
   );
 }
@@ -196,7 +196,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
           )}
         </div>
       </div>
-      <div className="chart-scroll-wrap chart-scroll-compact">
+      <ScrollableBox className="chart-scroll-wrap chart-scroll-compact" cueText="Vuốt ngang để xem đầy đủ biểu đồ →">
         <svg
           className="chart-svg"
           viewBox={`0 0 ${width} ${height}`}
@@ -299,8 +299,7 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
           );
         })}
       </svg>
-      </div>
-      <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem đầy đủ biểu đồ →</span>
+      </ScrollableBox>
     </div>
   );
 }
@@ -353,7 +352,7 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
           {active.saved_best ? " · Lưu Best" : ""}
         </div>
       </div>
-      <div className="chart-scroll-wrap">
+      <ScrollableBox className="chart-scroll-wrap" cueText="Vuốt ngang để xem đầy đủ biểu đồ →">
         <svg
           className="chart-svg"
           viewBox={`0 0 ${width} ${height}`}
@@ -441,8 +440,7 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
           E{active.epoch} · {active.val_f1.toFixed(4)}
         </text>
       </svg>
-      </div>
-      <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem đầy đủ biểu đồ →</span>
+      </ScrollableBox>
     </div>
   );
 }

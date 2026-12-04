@@ -255,7 +255,6 @@ input:focus-visible,
   background: var(--nav-active);
   color: var(--accent-hover);
   font-weight: 700;
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .nav-icon {
@@ -482,52 +481,6 @@ input:focus-visible,
   letter-spacing: 0.06em;
   color: var(--muted);
   text-transform: uppercase;
-}
-
-/* Compact Hairline Context Strip (propagates Overview architectural rhythm to Inspect & Experiments) */
-.context-strip {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1px;
-  margin: 0 0 var(--space-3);
-  overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 0.9rem;
-  background: var(--line);
-  box-shadow: var(--shadow-subtle);
-}
-
-.context-strip > div {
-  background: var(--surface);
-  padding: 0.85rem 1.15rem;
-  min-width: 0;
-}
-
-.context-strip small {
-  display: block;
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  text-transform: uppercase;
-  margin-bottom: 0.15rem;
-}
-
-.context-strip strong {
-  display: block;
-  font-family: "Space Grotesk", sans-serif;
-  font-size: 0.98rem;
-  font-weight: 700;
-  color: var(--ink);
-  letter-spacing: -0.02em;
-}
-
-.context-strip .context-meta {
-  display: block;
-  margin-top: 0.1rem;
-  font-size: 0.8rem;
-  color: var(--muted);
 }
 
 .stagger-1 {
@@ -1137,11 +1090,37 @@ input:focus-visible,
   white-space: nowrap;
 }
 
+.scrollable-region {
+  width: 100%;
+  min-width: 0;
+}
+
 .chart-scroll-wrap {
   width: 100%;
   max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+.chart-scroll-wrap.is-scrollable,
+.table-wrap.is-scrollable {
+  box-shadow: inset -12px 0 12px -12px rgba(23, 44, 53, 0.16);
+}
+
+.code-scroll-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0.75rem;
+  margin-top: 0.75rem;
+  background: #172c35;
+}
+
+.code-scroll-wrap .code-block {
+  margin-top: 0;
+  overflow-x: visible;
+  min-width: max-content;
 }
 
 .scroll-cue {
@@ -1152,6 +1131,19 @@ input:focus-visible,
   font-weight: 600;
   color: var(--muted);
   margin-top: 0.35rem;
+}
+
+.scroll-cue.visible {
+  display: flex;
+}
+
+.path-pill {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  white-space: nowrap;
+  padding: 0.25rem 0.5rem;
+  margin-top: 0.15rem;
 }
 
 .chart-block {
@@ -1206,7 +1198,6 @@ input:focus-visible,
   border: 1px solid var(--line);
   border-radius: 0.85rem;
   background: var(--surface);
-  box-shadow: inset -12px 0 12px -12px rgba(23, 44, 53, 0.14);
 }
 
 .data-table {
@@ -1356,12 +1347,7 @@ input:focus-visible,
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .scroll-cue {
-    display: flex;
-  }
-
   .chart-scroll-wrap {
-    box-shadow: inset -12px 0 12px -12px rgba(23, 44, 53, 0.14);
     padding-bottom: 0.25rem;
   }
 
@@ -1421,12 +1407,7 @@ input:focus-visible,
     display: inline;
   }
 
-  .scroll-cue {
-    display: flex;
-  }
-
-  .grid-3,
-  .context-strip {
+  .grid-3 {
     grid-template-columns: 1fr;
   }
 }
@@ -1448,13 +1429,11 @@ input:focus-visible,
     display: block;
   }
 
-  .stats-strip,
-  .context-strip {
+  .stats-strip {
     grid-template-columns: 1fr;
   }
 
-  .stats-strip > div,
-  .context-strip > div {
+  .stats-strip > div {
     padding: 0.85rem 1rem;
   }
 

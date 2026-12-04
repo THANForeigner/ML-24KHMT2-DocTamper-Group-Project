@@ -9,6 +9,7 @@ import {
   IconUpload,
   IconZoom,
 } from "../components/Icons";
+import { ScrollableBox } from "../components/ScrollableBox";
 import {
   applySelectCheckpoint,
   applySelectFile,
@@ -279,29 +280,7 @@ export function InspectPage({
         </p>
       </header>
 
-      <section className="context-strip stagger-2" aria-label="Tóm tắt phiên kiểm định">
-        <div>
-          <small>Checkpoint đang chọn</small>
-          <strong>{activeCkpt?.short_name ?? "DTD Fine-tuned (VN)"}</strong>
-          <span className="context-meta">
-            {activeCkpt?.ready ? "Sẵn sàng chạy suy luận" : "Chưa nạp trọng số cục bộ"}
-          </span>
-        </div>
-        <div>
-          <small>Đầu vào hợp lệ</small>
-          <strong>JPG · PNG · WEBP</strong>
-          <span className="context-meta">
-            Tối đa {maxMb} MB · {contract?.min_dimension ?? 32}–{contract?.max_dimension ?? 4096} px
-          </span>
-        </div>
-        <div>
-          <small>Cơ chế ghép ô &amp; DCT</small>
-          <strong>512×512 · Stride 384 px</strong>
-          <span className="context-meta">JPEG giữ DCT gốc; PNG/WEBP transcode Q95</span>
-        </div>
-      </section>
-
-      <div className="inspect-layout stagger-3">
+      <div className="inspect-layout stagger-2">
         {/* LEFT COLUMN: INPUT & PARAMETERS */}
         <section className="panel panel-stack" aria-label="Thiết lập đầu vào kiểm định">
           <div>
@@ -712,7 +691,9 @@ export function InspectPage({
                     ))}
                   </div>
 
-                  <pre className="code-block">{SETUP_SNIPPET}</pre>
+                  <ScrollableBox className="code-scroll-wrap" cueText="Vuốt ngang để xem đầy đủ câu lệnh →">
+                    <pre className="code-block">{SETUP_SNIPPET}</pre>
+                  </ScrollableBox>
                 </div>
               ) : (
                 <div className="callout">
@@ -730,7 +711,9 @@ export function InspectPage({
                 <div className="meta-item">
                   <span>Thư mục trọng số</span>
                   <strong>
-                    <code className="code-inline">{status?.runtime.checkpoints_dir ?? "checkpoints/"}</code>
+                    <code className="code-inline path-pill" title={status?.runtime.checkpoints_dir ?? "checkpoints/"}>
+                      {status?.runtime.checkpoints_dir ?? "checkpoints/"}
+                    </code>
                   </strong>
                 </div>
                 <div className="meta-item">
