@@ -452,11 +452,18 @@ export function InspectPage({
             <div className="callout callout-danger" role="alert">
               <strong>Không thể hoàn tất kiểm định:</strong> {machine.errorMsg}
               {machine.missingReqs && machine.missingReqs.length > 0 && (
-                <ul className="req-list">
-                  {machine.missingReqs.map((req) => (
-                    <li key={req}>{req}</li>
-                  ))}
-                </ul>
+                !result && activeCkpt && !activeCkpt.ready ? (
+                  <p style={{ marginTop: "0.35rem", fontSize: "0.84rem" }}>
+                    Còn thiếu <strong>{machine.missingReqs.length} thành phần</strong> — xem bảng trạng
+                    thái trực tiếp và lệnh cài đặt ngay bên dưới.
+                  </p>
+                ) : (
+                  <ul className="req-list">
+                    {machine.missingReqs.map((req) => (
+                      <li key={req}>{req}</li>
+                    ))}
+                  </ul>
+                )
               )}
             </div>
           )}

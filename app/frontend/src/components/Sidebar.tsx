@@ -110,7 +110,12 @@ export function Sidebar({
               aria-label={item.label}
             >
               {item.icon}
-              {!collapsed && <span>{item.label}</span>}
+              {!collapsed && (
+                <>
+                  <span className="nav-label-full">{item.label}</span>
+                  <span className="nav-label-short">{item.shortLabel}</span>
+                </>
+              )}
             </button>
           );
         })}

@@ -165,6 +165,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
             </tbody>
           </table>
         </div>
+        <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem thêm cột số liệu →</span>
       </section>
 
       {/* SECTION 02: ROBUSTNESS & FALSE POSITIVES */}
@@ -204,6 +205,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
               </tbody>
             </table>
           </div>
+          <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem thêm cột →</span>
           <p className="caption">{experiments.vn_robustness_jpeg.caveat}</p>
         </section>
 
@@ -268,6 +270,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
                 </tbody>
               </table>
             </div>
+            <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem thêm cột →</span>
           </div>
         </section>
       </div>
@@ -424,6 +427,7 @@ export function ExperimentsPage({ experiments, status }: ExperimentsPageProps) {
             </table>
           )}
         </div>
+        <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem toàn bộ bảng tái lập →</span>
       </section>
 
       {/* SECTION 05: APPLICATION CONTRIBUTION & LIVE TELEMETRY */}

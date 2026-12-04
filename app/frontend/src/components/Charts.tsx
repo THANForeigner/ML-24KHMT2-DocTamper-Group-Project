@@ -46,12 +46,13 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
           )}
         </div>
       </div>
-      <svg
-        className="chart-svg"
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label={`Biểu đồ so sánh ${metric.toUpperCase()} giữa Pretrained và Fine-tuned DTD`}
-      >
+      <div className="chart-scroll-wrap">
+        <svg
+          className="chart-svg"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={`Biểu đồ so sánh ${metric.toUpperCase()} giữa Pretrained và Fine-tuned DTD`}
+        >
         {ticks.map((t) => {
           const x = padLeft + t * chartWidth;
           return (
@@ -140,6 +141,8 @@ export function ComparisonBarChart({ rows, metric }: ComparisonBarChartProps) {
           );
         })}
       </svg>
+      </div>
+      <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem đầy đủ biểu đồ →</span>
     </div>
   );
 }
@@ -151,13 +154,16 @@ interface RobustnessLineChartProps {
 export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const width = 560;
-  const height = 240;
-  const pad = { top: 24, right: 32, bottom: 38, left: 48 };
+  const height = 252;
+  const pad = { top: 28, right: 30, bottom: 40, left: 54 };
+  const insetLeft = 38;
+  const insetRight = 28;
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
+  const innerW = plotW - insetLeft - insetRight;
 
   const xAt = (i: number) =>
-    pad.left + (rows.length > 1 ? (i / (rows.length - 1)) * plotW : plotW / 2);
+    pad.left + insetLeft + (rows.length > 1 ? (i / (rows.length - 1)) * innerW : innerW / 2);
   const yAt = (val: number) => pad.top + (1 - val) * plotH;
 
   const f1Points = rows.map((r, i) => `${xAt(i)},${yAt(r.f1)}`).join(" ");
@@ -189,12 +195,13 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
           )}
         </div>
       </div>
-      <svg
-        className="chart-svg"
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label="Biểu đồ độ bền vững nén JPEG của Fine-tuned DTD"
-      >
+      <div className="chart-scroll-wrap chart-scroll-compact">
+        <svg
+          className="chart-svg"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label="Biểu đồ độ bền vững nén JPEG của Fine-tuned DTD"
+        >
         {[0, 0.25, 0.5, 0.75, 1.0].map((v) => (
           <g key={v}>
             <line x1={pad.left} y1={yAt(v)} x2={width - pad.right} y2={yAt(v)} stroke="#e3e7e1" strokeWidth="1" />
@@ -291,6 +298,8 @@ export function RobustnessLineChart({ rows }: RobustnessLineChartProps) {
           );
         })}
       </svg>
+      </div>
+      <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem đầy đủ biểu đồ →</span>
     </div>
   );
 }
@@ -302,13 +311,15 @@ interface TrainingCurveChartProps {
 export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
   const [hoveredEpoch, setHoveredEpoch] = useState<number | null>(null);
   const width = 680;
-  const height = 250;
-  const pad = { top: 24, right: 28, bottom: 38, left: 48 };
+  const height = 256;
+  const pad = { top: 28, right: 28, bottom: 40, left: 54 };
+  const insetX = 18;
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
+  const innerW = plotW - insetX * 2;
 
   const maxEpoch = history[history.length - 1]?.epoch ?? 30;
-  const xAt = (epoch: number) => pad.left + ((epoch - 1) / Math.max(1, maxEpoch - 1)) * plotW;
+  const xAt = (epoch: number) => pad.left + insetX + ((epoch - 1) / Math.max(1, maxEpoch - 1)) * innerW;
   const yAt = (val: number) => pad.top + (1 - val) * plotH;
 
   const f1Line = history.map((h) => `${xAt(h.epoch)},${yAt(h.val_f1)}`).join(" ");
@@ -341,12 +352,13 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
           {active.saved_best ? " · Lưu Best" : ""}
         </div>
       </div>
-      <svg
-        className="chart-svg"
-        viewBox={`0 0 ${width} ${height}`}
-        role="img"
-        aria-label="Đường cong huấn luyện 30 epoch của DTD trên VN-DocTampered"
-      >
+      <div className="chart-scroll-wrap">
+        <svg
+          className="chart-svg"
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label="Đường cong huấn luyện 30 epoch của DTD trên VN-DocTampered"
+        >
         {[0, 0.25, 0.5, 0.75, 1.0].map((v) => (
           <g key={v}>
             <line x1={pad.left} y1={yAt(v)} x2={width - pad.right} y2={yAt(v)} stroke="#e3e7e1" strokeWidth="1" />
@@ -428,6 +440,8 @@ export function TrainingCurveChart({ history }: TrainingCurveChartProps) {
           E{active.epoch} · {active.val_f1.toFixed(4)}
         </text>
       </svg>
+      </div>
+      <span className="scroll-cue" aria-hidden="true">Vuốt ngang để xem đầy đủ biểu đồ →</span>
     </div>
   );
 }

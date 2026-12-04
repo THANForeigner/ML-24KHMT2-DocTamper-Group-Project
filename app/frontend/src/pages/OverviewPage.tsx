@@ -87,7 +87,11 @@ export function OverviewPage({
                 className="btn btn-primary btn-full"
                 onClick={() => onNavigate("inspect")}
               >
-                Mở phòng thí nghiệm kiểm định →
+                <span>Mở phòng thí nghiệm kiểm định</span>
+                <svg className="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
               </button>
             </div>
           </article>
@@ -105,7 +109,11 @@ export function OverviewPage({
                 className="btn btn-secondary btn-full"
                 onClick={() => onNavigate("experiments")}
               >
-                Xem bảng đối chiếu thực nghiệm →
+                <span>Xem bảng đối chiếu thực nghiệm</span>
+                <svg className="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
               </button>
             </div>
           </article>
@@ -125,7 +133,7 @@ export function OverviewPage({
         <div className="grid-2">
           {checkpoints.map((ckpt, idx) => (
             <article key={ckpt.id} className="panel panel-stack">
-              <div style={{ display: "flex", justifyContent: "space-between", gap: "0.75rem", alignItems: "center" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem 0.75rem", alignItems: "center", flexWrap: "wrap" }}>
                 <span className="card-index" style={{ marginBottom: 0 }}>
                   0{idx + 1} / CHECKPOINT
                 </span>
@@ -156,7 +164,11 @@ export function OverviewPage({
                     onNavigate("inspect");
                   }}
                 >
-                  Chọn để kiểm định →
+                  <span>Chọn để kiểm định</span>
+                  <svg className="btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                  </svg>
                 </button>
               </div>
             </article>
