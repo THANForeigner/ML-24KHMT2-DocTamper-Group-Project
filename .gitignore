@@ -41,6 +41,7 @@ kaggle.json
 node_modules/
 dist/
 .next/
+*.tsbuildinfo
 
 # LaTeX intermediate files (keep final PDFs)
 *.aux

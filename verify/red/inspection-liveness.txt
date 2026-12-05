@@ -1,0 +1,49 @@
+# made by 100x verify mutate
+# command: node verify/check-inspection-state.mjs
+# defect: app/frontend/src/state/inspectionState.ts:5 number: 0.2 becomes 1.2
+# exit: 1
+# digest: 16f52e62866ad4af
+FAIL  inspection-liveness. a planted defect made the check fail at app/frontend/src/state/inspectionState.ts:5: number: 0.2 becomes 1.2 (exit 1)
+Model DocTamper inspection state machine (2 files, 2 checkpoints, bounded sliders). 4104 states, 56886 transitions, deepest path 11.
+Exhaustive. Every reachable state was visited, so a pass is a proof for this model and these bounds.
+  assumes models two distinct files (docA, docB) plus null, two checkpoints (vn, pre) with readiness false/true, and representative slider values including out-of-range inputs
+  assumes single user session with no concurrent overlapping submit calls
+  assumes strong fairness: every action that remains enabled (including resolveSuccess when checkpointReady) is eventually taken
+  assumes setThreshold is not tried with every kind of value: applySetThreshold clamps all finite numbers into [0.10, 0.90] instead of refusing out-of-range values; clamping is verified by postcondition
+  assumes setOverlayAlpha is not tried with every kind of value: applySetOverlayAlpha clamps all finite numbers into [0.20, 0.85] instead of refusing out-of-range values; clamping is verified by postcondition
+FAIL  inv:slider-bounds. threshold or overlayAlpha left allowed bounds (and 4103 more).
+pass  inv:result-has-signature. 4104 states checked, exhaustive
+pass  inv:stale-iff-param-mismatch. 4104 states checked, exhaustive
+pass  inv:can-submit-iff-file-and-idle. 4104 states checked, exhaustive
+pass  guard:selectFile. 12312 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:selectFile. 12312 transitions checked, exhaustive
+pass  pinned:selectFile. every transition was already rejected by a postcondition or an invariant, so no field was asked about
+pass  values:selectFile. tried [null,"docA","docB"]. They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  guard:selectCheckpoint. 12312 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:selectCheckpoint. 12312 transitions checked, exhaustive
+pass  pinned:selectCheckpoint. every transition was already rejected by a postcondition or an invariant, so no field was asked about
+pass  values:selectCheckpoint. tried [{"id":"vn","ready":false},{"id":"vn","ready":true},{"id":"pre","ready":true}]. They are not all numbers, so zero, a negative and a fraction are not asked for
+pass  guard:setThreshold. 12312 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:setThreshold. 12312 transitions checked, exhaustive
+pass  pinned:setThreshold. every transition was already rejected by a postcondition or an invariant, so no field was asked about
+pass  values:setThreshold. tried [-0.1,0.5,1.2]. Some kinds of value are left out on purpose: applySetThreshold clamps all finite numbers into [0.10, 0.90] instead of refusing out-of-range values; clamping is verified by postcondition
+pass  guard:setOverlayAlpha. 12312 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:setOverlayAlpha. 12312 transitions checked, exhaustive
+pass  pinned:setOverlayAlpha. every transition was already rejected by a postcondition or an invariant, so no field was asked about
+pass  values:setOverlayAlpha. tried [-0.2,0.55,1.1]. Some kinds of value are left out on purpose: applySetOverlayAlpha clamps all finite numbers into [0.20, 0.85] instead of refusing out-of-range values; clamping is verified by postcondition
+pass  guard:submit. 4104 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:submit. 2052 transitions checked, exhaustive
+pass  pinned:submit. every transition was already rejected by a postcondition or an invariant, so no field was asked about
+pass  guard:resolveSuccess. 4104 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:resolveSuccess. 456 transitions checked, exhaustive
+pass  pinned:resolveSuccess. every transition was already rejected by a postcondition or an invariant, so no field was asked about
+pass  guard:resolveNotReady. 4104 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:resolveNotReady. 1026 transitions checked, exhaustive
+pass  pinned:resolveNotReady. every transition was already rejected by a postcondition or an invariant, so no field was asked about
+pass  guard:resolveValidationError. 4104 enabled and refused cases agree with the implementation, every refusal an error, exhaustive
+pass  post:resolveValidationError. 4104 transitions checked, exhaustive
+pass  pinned:resolveValidationError. every transition was already rejected by a postcondition or an invariant, so no field was asked about
+pass  pure. no apply changed its input
+pass  deadlock. every state has a step or is a stopping point, exhaustive
+pass  coverage. every step was possible somewhere, 8 of 8
+pass  live:submitting-ready-reaches-fresh-result. holds from 456 states under strong fairness, exhaustive

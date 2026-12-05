@@ -3,20 +3,35 @@
 HCMUS, Introduction to Machine Learning, 24KHMT2 group project.
 
 The project reproduces DTD evaluation on DocTamper, fine-tunes and evaluates
-DTD on Vietnamese documents, and plans a document-forgery detection website.
-The website is not implemented yet.
+DTD on Vietnamese documents, and provides a React + FastAPI document-forgery
+inspection website backed by shared inference code in `src/doctamper/`.
 
 ## Repository layout
 
 ```text
 notebooks/    Colab notebooks, including saved experiment outputs
-app/          Website implementation and setup instructions (planned)
+src/doctamper/ Shared DTD preprocessing, checkpoint loader, inference, and metrics
+app/          React (Vite) + FastAPI inspection website and setup instructions
+tests/        Automated tests for preprocessing, diagnostics, and FastAPI endpoints
 data/         Dataset documentation and fixed split manifest (when available)
 checkpoints/  Model download links and provenance; weights stay outside Git
 results/      Small experiment artifacts organized by experiment and run
 docs/         Paper, code, and evaluation protocol documentation
 report/       IEEE report sources, figures, and final submission references
 ```
+
+## Run the web app
+
+Build the React frontend and serve the application locally via FastAPI (see [app/README.md](app/README.md) for development proxy mode and DTD weight setup):
+
+```bash
+uv venv .venv && source .venv/bin/activate
+uv pip install -r app/backend/requirements.txt
+cd app/frontend && npm install && npm run build && cd ../..
+.venv/bin/uvicorn app.backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000`. Without local `.pth`/`.pt` weights in `checkpoints/`, `/api/inspect` returns HTTP `503` with exact missing requirements and never fabricates forgery masks.
 
 ## Run the notebooks
 
@@ -67,6 +82,28 @@ human visual reference and leakage audits only).
 The reproduction and Vietnamese notebooks use different metric aggregation
 protocols. Document them explicitly; do not compare their scores as equivalent.
 See [documentation](docs/README.md) for the planned experiment protocol.
+
+## Model weights and what the web app shows without them
+
+The repository does not contain model weights. Obtain `vph_imagenet.pt`,
+`swin_imagenet.pt`, `dtd_doctamper.pth` and `best_dtd_vn.pth` separately (see
+[checkpoints](checkpoints/README.md)) and place them in `checkpoints/`. Without
+them the inspector never produces a mask: `/api/inspect` returns HTTP 503 with
+the exact list of missing requirements, and the Inspect screen shows that
+checklist. Live results appear only after the weights, the pinned upstream
+`qcf-568/DocTamper` checkout and the ML packages in
+`app/backend/requirements-ml.txt` are installed. The end-to-end stitching and
+rendering path is covered by a test double in `tests/test_doctamper.py`, not by
+real model output.
+
+## License and attribution
+
+This repository does not yet include a `LICENSE` file, and the team has not
+chosen one. Until it does, no reuse rights are granted beyond viewing. The DTD
+model code, the DocTamper dataset and the pretrained weights belong to their
+original authors (see References) and stay under their own terms; this project
+reuses the upstream code at the pinned commit and must not be read as
+relicensing it.
 
 ## Team workflow
 
