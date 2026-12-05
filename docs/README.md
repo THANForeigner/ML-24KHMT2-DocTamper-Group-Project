@@ -9,6 +9,9 @@ Create these documents as the corresponding team work becomes available:
 - `experiment_protocol.md`: dataset versions, fixed splits and leakage checks,
   validation-based checkpoint selection, seeds, environments, metrics, and
   fair comparison conditions.
+- `metrics_robustness_error_analysis.md`: Lab 3 metric reconciliation,
+  reproduction and Vietnamese pipeline verification, JPEG robustness analysis,
+  and failure/error analysis for DTD.
 
 The experiment protocol should distinguish:
 
