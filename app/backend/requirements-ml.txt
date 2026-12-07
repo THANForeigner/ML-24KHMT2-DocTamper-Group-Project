@@ -1,0 +1,17 @@
+# Full DTD inference dependencies (verified on Python 3.13 + run_01_dtd_cltd_weighted)
+# System requirement: libjpeg62-turbo-dev / libjpeg-dev (Debian/Ubuntu) or libjpeg-turbo (Arch) before installing jpegio.
+# Tip for CPU-only machines: install torch & torchvision first with:
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+torch>=2.6.0
+torchvision>=0.21.0
+jpegio==0.2.8
+timm==0.9.16
+segmentation-models-pytorch>=0.6.0
+albumentations>=1.4.0
+opencv-python-headless>=4.9.0
+efficientnet-pytorch>=0.7.1
+einops>=0.7.0
+lmdb>=1.4.0
+six>=1.16.0
+tqdm>=4.66.0
+gdown>=5.2.0
