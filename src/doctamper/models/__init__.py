@@ -1,5 +1,22 @@
-"""Model adapter contracts and implementations."""
+"""Model adapter contracts, implementations, and multi-model registry."""
 
 from .base import ForgeryModelAdapter, validate_probability_map
+from .dtd import DTDAdapter
+from .registry import (
+    clear_adapter_cache,
+    get_adapter_class,
+    get_or_load_adapter,
+    list_registered_models,
+    register_adapter,
+)
 
-__all__ = ["ForgeryModelAdapter", "validate_probability_map"]
+__all__ = [
+    "DTDAdapter",
+    "ForgeryModelAdapter",
+    "clear_adapter_cache",
+    "get_adapter_class",
+    "get_or_load_adapter",
+    "list_registered_models",
+    "register_adapter",
+    "validate_probability_map",
+]

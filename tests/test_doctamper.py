@@ -1,4 +1,4 @@
-"""Tests for shared DocTamper preprocessing, diagnostics, active seam, and FastAPI endpoints."""
+"""Tests for shared DocTamper preprocessing, DTDAdapter registry, official results, and FastAPI endpoints."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from io import BytesIO
 import json
 from pathlib import Path
 import sys
+from typing import Any, Optional, Tuple
 
 import numpy as np
 from PIL import Image
@@ -21,10 +22,17 @@ if str(REPO_ROOT) not in sys.path:
 
 from app.backend.main import create_app
 from doctamper import inference as inference_mod
-from doctamper.config import CHECKPOINTS, MAX_FILE_SIZE_BYTES
+from doctamper.config import CHECKPOINTS, MAX_FILE_SIZE_BYTES, OFFICIAL_DTD_RUN_DIR
 from doctamper.experiments import EXPERIMENTS_DATA
 from doctamper.inference import render_forensic_visuals
 from doctamper.model import CheckpointStatus
+from doctamper.models import (
+    DTDAdapter,
+    ForgeryModelAdapter,
+    clear_adapter_cache,
+    get_adapter_class,
+    list_registered_models,
+)
 from doctamper.preprocessing import (
     InputValidationError,
     compute_tile_origins,
@@ -101,19 +109,40 @@ def test_render_forensic_visuals_returns_valid_pngs_with_exact_dims() -> None:
         assert decoded.size == (96, 80)
 
 
-def test_experiments_data_matches_actual_notebooks() -> None:
+def test_dtd_adapter_registered_and_subclasses_protocol_base() -> None:
+    clear_adapter_cache()
+    assert "dtd" in list_registered_models()
+    cls = get_adapter_class("dtd")
+    assert cls is DTDAdapter
+    assert issubclass(DTDAdapter, ForgeryModelAdapter)
+    adapter = DTDAdapter()
+    assert adapter.model_id == "dtd"
+    with pytest.raises(RuntimeError, match="Model not loaded"):
+        adapter.predict_proba(b"abc")
+
+
+def test_experiments_data_matches_official_run_and_repro_notebook() -> None:
+    assert OFFICIAL_DTD_RUN_DIR.is_dir()
+    assert EXPERIMENTS_DATA["run_metadata"]["run_id"] == "run_01_dtd_cltd_weighted"
+    assert EXPERIMENTS_DATA["run_metadata"]["status"] == "completed"
+    assert EXPERIMENTS_DATA["run_metadata"]["best_epoch"] == 21
+    assert EXPERIMENTS_DATA["run_metadata"]["best_checkpoint_sha256"] == CHECKPOINTS["dtd_vn_finetuned"].expected_sha256
+
     assert EXPERIMENTS_DATA["dataset_vn"]["total_triplets"] == 4607
     assert len(EXPERIMENTS_DATA["vn_training_history"]) == 30
+    assert EXPERIMENTS_DATA["vn_comparison"][0]["finetuned"]["f1"] == pytest.approx(0.6835, abs=1e-4)
+    assert EXPERIMENTS_DATA["vn_comparison"][0]["finetuned"]["iou"] == pytest.approx(0.5192, abs=1e-4)
+    assert EXPERIMENTS_DATA["vn_clean_fpr"]["image_level_fpr_percent_gt_01pct"] == pytest.approx(9.94, abs=0.01)
+    assert EXPERIMENTS_DATA["vn_clean_fpr"]["pretrained"]["image_level_fpr_percent_gt_01pct"] == pytest.approx(12.52, abs=0.01)
+    assert EXPERIMENTS_DATA["image_level_metrics"][0]["auroc"] == pytest.approx(0.8208, abs=1e-4)
+    assert EXPERIMENTS_DATA["inference_benchmark"]["e2e_mean_ms"] == pytest.approx(93.66, abs=0.05)
+    assert len(EXPERIMENTS_DATA["smoke_tests"]["model"]) == 7
+    assert len(EXPERIMENTS_DATA["smoke_tests"]["application"]) == 6
+    assert len(EXPERIMENTS_DATA["figures"]) == 11
+
     assert len(EXPERIMENTS_DATA["reproduction_cvpr2023"]["table3"]) == 3
     assert len(EXPERIMENTS_DATA["reproduction_cvpr2023"]["table5"]) == 6
     assert len(EXPERIMENTS_DATA["reproduction_cvpr2023"]["table7"]) == 12
-
-    vn_nb = json.loads((REPO_ROOT / "notebooks" / "DTD_VN_Colab_Pipeline.ipynb").read_text())
-    vn_text = json.dumps(vn_nb)
-    assert "0.6915" in vn_text
-    assert "0.5285" in vn_text
-    assert "0.7016" in vn_text
-    assert "12.27" in vn_text
 
     repro_nb = json.loads((REPO_ROOT / "notebooks" / "recreate_dtd.ipynb").read_text())
     repro_text = json.dumps(repro_nb)
@@ -121,7 +150,7 @@ def test_experiments_data_matches_actual_notebooks() -> None:
     assert "0.893784" in repro_text
 
 
-def test_fastapi_status_experiments_and_inspect_guards(tmp_path: Path) -> None:
+def test_fastapi_status_experiments_figures_and_inspect_guards(tmp_path: Path) -> None:
     app = create_app(
         checkpoints_dir=tmp_path / "empty_ckpts",
         upstream_dir=tmp_path / "missing_upstream",
@@ -136,11 +165,28 @@ def test_fastapi_status_experiments_and_inspect_guards(tmp_path: Path) -> None:
     assert status_data["ready_checkpoints"] == 0
     assert status_data["total_checkpoints"] == 2
     assert len(status_data["checkpoints"]) == 2
+    assert "dtd" in status_data["runtime"]["registered_models"]
+    ft_ckpt = next(c for c in status_data["checkpoints"] if c["id"] == "dtd_vn_finetuned")
+    assert ft_ckpt["model_id"] == "dtd"
+    assert ft_ckpt["run_id"] == "run_01_dtd_cltd_weighted"
+    assert ft_ckpt["recommended_threshold"] == pytest.approx(0.30)
     assert status_data["input_contract"]["max_file_size_mb"] == 10.0
 
     exp_resp = client.get("/api/experiments")
     assert exp_resp.status_code == 200
-    assert exp_resp.json()["vn_comparison"][0]["finetuned"]["f1"] == 0.6915
+    exp_json = exp_resp.json()
+    assert exp_json["vn_comparison"][0]["finetuned"]["f1"] == pytest.approx(0.6835, abs=1e-4)
+
+    # Real figure endpoint serves PNGs and blocks traversal/non-PNGs
+    fig_url = exp_json["figures"][0]["url"]
+    fig_resp = client.get(fig_url)
+    assert fig_resp.status_code == 200
+    assert fig_resp.headers["content-type"] == "image/png"
+    assert fig_resp.content[:8] == b"\x89PNG\r\n\x1a\n"
+
+    assert client.get("/api/results/dtd/run_01_dtd_cltd_weighted/figures/nonexistent.png").status_code == 404
+    assert client.get("/api/results/dtd/run_01_dtd_cltd_weighted/figures/..%2fmodel_config.json").status_code == 404
+    assert client.get("/api/results/dtd/run_01_dtd_cltd_weighted/figures/model_config.json").status_code == 404
 
     # Invalid file extension returns 400 even when weights are missing
     bad_resp = client.post(
@@ -171,52 +217,69 @@ def test_fastapi_status_experiments_and_inspect_guards(tmp_path: Path) -> None:
     assert len(body["missing_requirements"]) > 0
 
 
-def test_fastapi_active_inference_seam_and_telemetry(
+def test_fastapi_active_adapter_seam_and_telemetry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Verify full /api/inspect -> stitched visuals -> telemetry pipeline via deterministic model seam."""
+    """Verify full /api/inspect -> ForgeryModelAdapter -> visuals -> telemetry pipeline."""
     spec = CHECKPOINTS["dtd_vn_finetuned"]
     fake_status = CheckpointStatus(
         id=spec.id,
+        model_id=spec.model_id,
+        run_id=spec.run_id,
         name=spec.name,
         short_name=spec.short_name,
         filename=spec.filename,
         description=spec.description,
         training_domain=spec.training_domain,
+        recommended_threshold=spec.recommended_threshold,
+        common_threshold=spec.common_threshold,
         selection_note=spec.selection_note,
         val_summary=spec.val_summary,
         test_summary=spec.test_summary,
         ready=True,
         checkpoint_present=True,
         checkpoint_path=str(tmp_path / spec.filename),
-        checkpoint_sha256="abcdef1234567890" * 4,
-        expected_sha256=None,
-        sha256_verified=None,
+        checkpoint_sha256=spec.expected_sha256,
+        expected_sha256=spec.expected_sha256,
+        sha256_verified=True,
         missing_requirements=[],
     )
 
-    def fake_load_model(checkpoint_id: str, **_kwargs):
+    class _FakeDTDAdapter(ForgeryModelAdapter):
+        model_id = "dtd"
+
+        def load(self, checkpoint_path: str | Path, device: str = "cpu") -> "_FakeDTDAdapter":
+            return self
+
+        def predict_proba(self, image_bytes: bytes) -> np.ndarray:
+            with Image.open(BytesIO(image_bytes)) as im:
+                w, h = im.size
+            prob = np.zeros((h, w), dtype=np.float32)
+            prob[: h // 2, : w // 2] = 0.9
+            return prob
+
+        def predict_with_metadata(self, image_bytes: bytes) -> Tuple[np.ndarray, dict[str, Any]]:
+            with Image.open(BytesIO(image_bytes)) as im:
+                fmt = (im.format or "").upper()
+                rgb = np.asarray(im.convert("RGB"), dtype=np.uint8)
+            h, w = rgb.shape[:2]
+            prob = np.zeros((h, w), dtype=np.float32)
+            prob[: h // 2, : w // 2] = 0.9
+            is_jpeg = fmt == "JPEG"
+            return prob, {
+                "rgb": rgb,
+                "dct_policy": "native_jpeg" if is_jpeg else "non_jpeg_reencoded_qf100",
+                "warning": None if is_jpeg else "PNG re-encoded to JPEG QF=100.",
+                "tiles_evaluated": 1,
+                "preprocess_ms": 2.5,
+                "model_ms": 12.0,
+            }
+
+    def fake_load_adapter(checkpoint_id: str, **_kwargs):
         assert checkpoint_id == "dtd_vn_finetuned"
-        return object(), fake_status, "cpu"
+        return _FakeDTDAdapter(), fake_status, "cpu"
 
-    def fake_extract_dct(raw_bytes: bytes, img: Image.Image, source_format: str):
-        rgb = np.asarray(img.convert("RGB"), dtype=np.uint8)
-        h, w = rgb.shape[:2]
-        dct = np.zeros((h, w), dtype=np.int64)
-        qtb = np.ones((8, 8), dtype=np.int64)
-        dct_src = "native_jpeg" if source_format == "JPEG" else "transcoded_jpeg_q95"
-        return rgb, dct, qtb, dct_src
-
-    def fake_prob_map(_model, doc, device: str):
-        assert device == "cpu"
-        prob = np.zeros((doc.original_height, doc.original_width), dtype=np.float32)
-        # Exactly 25% area above 0.5
-        prob[: doc.original_height // 2, : doc.original_width // 2] = 0.9
-        return prob, 1
-
-    monkeypatch.setattr(inference_mod, "load_dtd_model", fake_load_model)
-    monkeypatch.setattr(inference_mod, "extract_jpeg_dct_and_qtb", fake_extract_dct)
-    monkeypatch.setattr(inference_mod, "run_dtd_probability_map", fake_prob_map)
+    monkeypatch.setattr(inference_mod, "load_dtd_adapter", fake_load_adapter)
 
     app = create_app(checkpoints_dir=tmp_path, upstream_dir=tmp_path)
     client = TestClient(app)
@@ -229,29 +292,45 @@ def test_fastapi_active_inference_seam_and_telemetry(
     )
     assert resp.status_code == 200
     data = resp.json()
+    assert data["model_id"] == "dtd"
+    assert data["run_id"] == "run_01_dtd_cltd_weighted"
     assert data["checkpoint_id"] == "dtd_vn_finetuned"
     assert data["dct_source"] == "native_jpeg"
+    assert data["warning"] is None
     assert data["suspected_area_percent"] == pytest.approx(25.0, abs=0.01)
     assert data["max_probability"] == pytest.approx(0.9, abs=0.01)
     assert data["flag_above_01pct"] is True
     assert data["total_ms"] >= 0.0
     assert Image.open(BytesIO(base64.b64decode(data["mask_png_b64"]))).size == (512, 512)
 
-    # Verify telemetry recorded the live run
+    # PNG upload surfaces QF=100 policy & adapter warning
+    png_bytes = _make_image_bytes(512, 512, "PNG")
+    png_resp = client.post(
+        "/api/inspect",
+        files={"file": ("scan.png", png_bytes, "image/png")},
+        data={"checkpoint_id": "dtd_vn_finetuned", "threshold": "0.30", "overlay_alpha": "0.55"},
+    )
+    assert png_resp.status_code == 200
+    png_data = png_resp.json()
+    assert png_data["dct_source"] == "non_jpeg_reencoded_qf100"
+    assert png_data["warning"] is not None
+
+    # Verify telemetry recorded both live runs
     status_after = client.get("/api/status").json()
-    assert status_after["telemetry"]["runs_recorded"] == 1
+    assert status_after["telemetry"]["runs_recorded"] == 2
     assert status_after["telemetry"]["avg_total_ms"] is not None
 
 
 def test_fastapi_security_hardening_and_sha256_enforcement(tmp_path: Path) -> None:
     """Verify path-traversal blocking, /api 404, relative paths, fast header rejection, and SHA-256 gate."""
     ckpts = tmp_path / "ckpts"
-    ckpts.mkdir()
+    (ckpts / "dtd" / "run_01_dtd_cltd_weighted").mkdir(parents=True)
     upstream = tmp_path / "upstream"
     (upstream / "models").mkdir(parents=True)
     (upstream / "models" / "dtd.py").write_text("# stub")
 
-    # Tampered checkpoint and backbones must fail SHA-256 verification and never become ready
+    # Tampered checkpoints and backbones must fail SHA-256 verification and never become ready
+    (ckpts / "dtd" / "run_01_dtd_cltd_weighted" / "best.pth").write_bytes(b"tampered-best")
     (ckpts / "dtd_doctamper.pth").write_bytes(b"tampered-checkpoint")
     (ckpts / "vph_imagenet.pt").write_bytes(b"tampered-vph")
     (ckpts / "swin_imagenet.pt").write_bytes(b"tampered-swin")
@@ -259,7 +338,7 @@ def test_fastapi_security_hardening_and_sha256_enforcement(tmp_path: Path) -> No
     app = create_app(checkpoints_dir=ckpts, upstream_dir=upstream)
     client = TestClient(app)
 
-    # 1. Path traversal & null-byte paths blocked (R1 F1, R1 F15, R2 F3)
+    # 1. Path traversal & null-byte paths blocked
     for bad_path in (
         "/..%2fpackage.json",
         "/%2e%2e/package.json",
@@ -271,7 +350,7 @@ def test_fastapi_security_hardening_and_sha256_enforcement(tmp_path: Path) -> No
         resp = client.get(bad_path)
         assert resp.status_code == 404, f"{bad_path} returned {resp.status_code}"
 
-    # 1b. Oversized upload returns clean 400 without misleading truncated "(10.00 MB)" (R2 F7)
+    # 1b. Oversized upload returns clean 400 without misleading truncated "(10.00 MB)"
     oversized_resp = client.post(
         "/api/inspect",
         files={"file": ("huge.jpg", b"x" * (MAX_FILE_SIZE_BYTES + 2048), "image/jpeg")},
@@ -280,28 +359,30 @@ def test_fastapi_security_hardening_and_sha256_enforcement(tmp_path: Path) -> No
     assert oversized_resp.status_code == 400
     assert "(10.00 MB)" not in oversized_resp.json()["detail"]
 
-    # 2. /api/status hides host paths (F8) and flags tampered SHA-256 (F4)
+    # 2. /api/status hides host paths and flags tampered SHA-256 for BOTH finetuned and pretrained
     st = client.get("/api/status").json()
     assert str(tmp_path) not in json.dumps(st)
     assert st["runtime"]["checkpoints_dir"] == "checkpoints/"
     assert st["runtime"]["upstream_dir"] == "external/DocTamper"
     assert st["runtime"]["backbones"]["vph_imagenet.pt"]["sha256_verified"] is False
-    pretrained = next(c for c in st["checkpoints"] if c["id"] == "dtd_pretrained")
-    assert pretrained["ready"] is False
-    assert pretrained["sha256_verified"] is False
-    assert any("SHA-256" in m for m in pretrained["missing_requirements"])
+    for ckpt_id in ("dtd_vn_finetuned", "dtd_pretrained"):
+        entry = next(c for c in st["checkpoints"] if c["id"] == ckpt_id)
+        assert entry["ready"] is False
+        assert entry["sha256_verified"] is False
+        assert any("SHA-256" in m for m in entry["missing_requirements"])
 
-    # 3. /api/inspect refuses tampered weights with HTTP 503 before torch.load (F4)
+    # 3. /api/inspect refuses tampered weights with HTTP 503 before torch.load
     jpg_bytes = _make_image_bytes(128, 128, "JPEG")
-    tampered_resp = client.post(
-        "/api/inspect",
-        files={"file": ("sample.jpg", jpg_bytes, "image/jpeg")},
-        data={"checkpoint_id": "dtd_pretrained", "threshold": "0.50", "overlay_alpha": "0.55"},
-    )
-    assert tampered_resp.status_code == 503
-    assert any("SHA-256" in m for m in tampered_resp.json()["missing_requirements"])
+    for ckpt_id in ("dtd_vn_finetuned", "dtd_pretrained"):
+        tampered_resp = client.post(
+            "/api/inspect",
+            files={"file": ("sample.jpg", jpg_bytes, "image/jpeg")},
+            data={"checkpoint_id": ckpt_id, "threshold": "0.50", "overlay_alpha": "0.55"},
+        )
+        assert tampered_resp.status_code == 503
+        assert any("SHA-256" in m for m in tampered_resp.json()["missing_requirements"])
 
-    # 4. Aligned slider bounds [0.10, 0.90] and [0.20, 0.85] (F15)
+    # 4. Aligned slider bounds [0.10, 0.90] and [0.20, 0.85]
     assert (
         client.post(
             "/api/inspect",
@@ -319,7 +400,7 @@ def test_fastapi_security_hardening_and_sha256_enforcement(tmp_path: Path) -> No
         == 400
     )
 
-    # 5. Oversized 9000x9000 PNG rejected fast from header without full pixel decode (F6)
+    # 5. Oversized 9000x9000 PNG rejected fast from header without full pixel decode
     import time
 
     big_buf = BytesIO()

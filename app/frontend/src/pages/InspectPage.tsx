@@ -45,10 +45,13 @@ git -C external/DocTamper checkout \\
   2d53389932f72941575adbb595377955d366881c
 
 # 2. Đặt các file trọng số vào checkpoints/
-#    vph_imagenet.pt, swin_imagenet.pt,
-#    dtd_doctamper.pth, best_dtd_vn.pth
+#    checkpoints/vph_imagenet.pt
+#    checkpoints/swin_imagenet.pt
+#    checkpoints/dtd_doctamper.pth
+#    checkpoints/dtd/run_01_dtd_cltd_weighted/best.pth
+#      (SHA-256: e431e5711eead01c... hoặc đặt tại checkpoints/best.pth)
 
-# 3. Cài thư viện ML inference (Python 3.10 + libjpeg-dev)
+# 3. Cài thư viện ML inference (libjpeg-dev + PyTorch/timm/jpegio)
 pip install -r app/backend/requirements-ml.txt`;
 
 function formatBytes(bytes: number): string {
@@ -66,6 +69,8 @@ function downloadBase64Png(b64: string, filename: string) {
 
 function downloadJsonReport(result: InspectionResult) {
   const payload = {
+    model_id: result.model_id ?? "dtd",
+    run_id: result.run_id ?? null,
     checkpoint_id: result.checkpoint_id,
     checkpoint_name: result.checkpoint_name,
     checkpoint_file: result.checkpoint_file,
@@ -74,6 +79,7 @@ function downloadJsonReport(result: InspectionResult) {
     dimensions: { width: result.width, height: result.height },
     source_format: result.source_format,
     dct_source: result.dct_source,
+    warning: result.warning ?? null,
     tiles_evaluated: result.tiles_evaluated,
     threshold: result.threshold,
     suspected_pixel_count: result.suspected_pixel_count,
@@ -480,7 +486,14 @@ export function InspectPage({
 
           {activeCkpt && (
             <div className="callout" style={{ padding: "0.8rem 1rem", fontSize: "0.86rem" }}>
-              <strong>{activeCkpt.short_name}</strong> · {activeCkpt.selection_note}
+              <strong>{activeCkpt.short_name}</strong>
+              {activeCkpt.run_id && (
+                <>
+                  {" "}
+                  · <code className="code-inline">{activeCkpt.run_id}</code>
+                </>
+              )}{" "}
+              · {activeCkpt.selection_note}
             </div>
           )}
 
@@ -568,9 +581,10 @@ export function InspectPage({
               </div>
               {isNonJpeg && (
                 <div className="callout callout-warn" style={{ fontSize: "0.84rem" }}>
-                  <strong>Cảnh báo tiền xử lý DCT:</strong> Ảnh không phải JPEG gốc. Khi chạy DTD,
-                  hệ thống sẽ mã hóa tạm sang JPEG Q=95 để trích hệ số DCT, vì vậy dấu vết nén gốc
-                  của tệp nguồn không còn nguyên vẹn.
+                  <strong>Cảnh báo tiền xử lý DCT:</strong> Ảnh không phải JPEG gốc. Khi chạy{" "}
+                  <code className="code-inline">DTDAdapter</code>, hệ thống sẽ mã hóa tạm trong bộ
+                  nhớ sang JPEG QF=100 để trích hệ số DCT/Q-table cho nhánh FPH, nên dấu vết nén
+                  gốc của tệp nguồn không còn nguyên vẹn.
                 </div>
               )}
             </div>
@@ -594,6 +608,34 @@ export function InspectPage({
                   setMachine((prev) => applySetThreshold(prev, parseFloat(e.target.value)))
                 }
               />
+              <div className="preset-row" role="group" aria-label="Điểm làm việc ngưỡng đề xuất">
+                <button
+                  type="button"
+                  className={`preset-chip${Math.abs(machine.threshold - (activeCkpt?.common_threshold ?? 0.5)) < 0.001 ? " active" : ""}`}
+                  onClick={() =>
+                    setMachine((prev) =>
+                      applySetThreshold(prev, activeCkpt?.common_threshold ?? 0.5),
+                    )
+                  }
+                >
+                  Chuẩn chung ({(activeCkpt?.common_threshold ?? 0.5).toFixed(2)})
+                </button>
+                {activeCkpt &&
+                  Math.abs(activeCkpt.recommended_threshold - activeCkpt.common_threshold) >
+                    0.001 && (
+                    <button
+                      type="button"
+                      className={`preset-chip${Math.abs(machine.threshold - activeCkpt.recommended_threshold) < 0.001 ? " active" : ""}`}
+                      onClick={() =>
+                        setMachine((prev) =>
+                          applySetThreshold(prev, activeCkpt.recommended_threshold),
+                        )
+                      }
+                    >
+                      Tối ưu Val ({activeCkpt.recommended_threshold.toFixed(2)})
+                    </button>
+                  )}
+              </div>
             </div>
 
             <div className="field">
@@ -709,7 +751,11 @@ export function InspectPage({
                 <div className="metric-card">
                   <span className="metric-label">Nguồn DCT</span>
                   <span className="metric-value">
-                    {result.dct_source === "native_jpeg" ? "JPEG gốc" : "Transcode Q95"}
+                    {result.dct_source === "native_jpeg"
+                      ? "JPEG gốc"
+                      : result.dct_source === "non_jpeg_reencoded_qf100"
+                        ? "JPEG QF=100"
+                        : "Transcode Q95"}
                   </span>
                   <span className="metric-sub">Thiết bị: {result.device.toUpperCase()}</span>
                 </div>
@@ -855,11 +901,19 @@ export function InspectPage({
                 </div>
               </div>
 
+              {result.warning && (
+                <div className="callout callout-warn" role="status" style={{ fontSize: "0.86rem" }}>
+                  <strong>Cảnh báo từ adapter:</strong> {result.warning}
+                </div>
+              )}
+
               <div className="callout" style={{ fontSize: "0.86rem" }}>
                 <strong>Giải thích kết quả:</strong> Tỷ lệ diện tích nghi ngờ là{" "}
-                <strong>{result.suspected_area_percent.toFixed(4)}%</strong>. Theo thí nghiệm trên
-                815 ảnh sạch VN-DocTampered, ngưỡng cảnh báo &gt;0.1% vẫn có thể phát sinh báo động
-                giả ở 12.27% ảnh sạch; luôn đối chiếu thủ công vùng được tô đỏ.
+                <strong>{result.suspected_area_percent.toFixed(4)}%</strong>. Theo báo cáo chính
+                thức <code className="code-inline">run_01_dtd_cltd_weighted</code> trên 815 ảnh
+                sạch Vietnam Document Forgery V02, ngưỡng cảnh báo &gt;0.1% vẫn có thể phát sinh
+                báo động giả ở <strong>9.94%</strong> ảnh sạch (81/815); luôn đối chiếu thủ công
+                vùng được tô đỏ.
               </div>
             </div>
           ) : (

@@ -2,11 +2,15 @@ export type NavSection = "overview" | "inspect" | "experiments";
 
 export interface CheckpointStatus {
   id: string;
+  model_id: string;
+  run_id: string | null;
   name: string;
   short_name: string;
   filename: string;
   description: string;
   training_domain: string;
+  recommended_threshold: number;
+  common_threshold: number;
   selection_note: string;
   val_summary: string;
   test_summary: string;
@@ -21,6 +25,8 @@ export interface CheckpointStatus {
 
 export interface TelemetryRun {
   timestamp: string;
+  model_id?: string;
+  run_id?: string | null;
   checkpoint_id: string;
   device: string;
   resolution: string;
@@ -44,6 +50,7 @@ export interface SystemStatus {
     upstream_repo_url: string;
     upstream_commit: string;
     checkpoints_dir: string;
+    registered_models?: string[];
     backbones: Record<
       string,
       {
@@ -78,6 +85,8 @@ export interface SystemStatus {
 }
 
 export interface InspectionResult {
+  model_id?: string;
+  run_id?: string | null;
   checkpoint_id: string;
   checkpoint_name: string;
   checkpoint_file: string;
@@ -86,7 +95,8 @@ export interface InspectionResult {
   width: number;
   height: number;
   source_format: string;
-  dct_source: "native_jpeg" | "transcoded_jpeg_q95";
+  dct_source: "native_jpeg" | "non_jpeg_reencoded_qf100" | "transcoded_jpeg_q95";
+  warning?: string | null;
   file_size_bytes: number;
   tiles_evaluated: number;
   threshold: number;
@@ -121,7 +131,85 @@ export interface MetricTriple {
   f1: number;
 }
 
+export interface RunMetadata {
+  model_id: string;
+  run_id: string;
+  status: string;
+  seed: number;
+  timestamp_start: string | null;
+  timestamp_end: string | null;
+  upstream_repo: string | null;
+  upstream_commit: string | null;
+  pretrained_checkpoint: string | null;
+  pretrained_checkpoint_sha256: string | null;
+  dataset_manifest_sha256: string | null;
+  best_checkpoint_sha256: string | null;
+  gpu: string | null;
+  python_version: string | null;
+  torch_version: string | null;
+  best_epoch: number;
+  epochs_completed: number;
+  best_val_f1: number;
+  best_val_iou: number;
+  train_time_sec: number;
+  architecture: string | null;
+  loss_optimizer: string | null;
+  augmentation_sampling: string | null;
+  total_parameters: number | null;
+}
+
+export interface ImageLevelMetricRow {
+  operating_point: string;
+  n_clean: number;
+  n_tampered: number;
+  accuracy: number;
+  precision: number;
+  recall: number;
+  f1: number;
+  auroc: number;
+  fpr: number;
+  confusion_matrix: {
+    tn: number;
+    fp: number;
+    fn: number;
+    tp: number;
+  };
+}
+
+export interface InferenceBenchmark {
+  model: string;
+  device: string;
+  precision_mode: string;
+  input_size: string;
+  batch_size: number;
+  n_timed: number;
+  params: number;
+  weights_size_mb: number;
+  preprocess_mean_ms: number;
+  forward_mean_ms: number;
+  postprocess_mean_ms: number;
+  e2e_mean_ms: number;
+  e2e_p95_ms: number;
+  peak_vram_mb: number;
+}
+
+export interface SmokeTestRow {
+  test_case: string;
+  expected: string;
+  status: string;
+  notes: string;
+}
+
+export interface ResultFigure {
+  filename: string;
+  title: string;
+  category: "qualitative" | "evaluation" | string;
+  caption: string;
+  url: string;
+}
+
 export interface ExperimentsData {
+  run_metadata?: RunMetadata;
   dataset_vn: {
     name: string;
     total_triplets: number;
@@ -150,6 +238,8 @@ export interface ExperimentsData {
       precision: number;
       recall: number;
       f1: number;
+      f1_drop?: number;
+      f1_retention?: number;
     }>;
   };
   vn_clean_fpr: {
@@ -158,18 +248,67 @@ export interface ExperimentsData {
     pixel_level_fpr_percent: number;
     image_level_fp_count_gt_01pct: number;
     image_level_fpr_percent_gt_01pct: number;
+    pretrained?: {
+      evaluated_checkpoint: string;
+      pixel_level_fpr_percent: number;
+      image_level_fp_count_gt_01pct: number;
+      image_level_fpr_percent_gt_01pct: number;
+    };
     caveat: string;
   };
   vn_training_history: Array<{
     epoch: number;
     train_loss: number;
+    val_loss?: number;
     val_iou: number;
     val_f1: number;
     val_precision: number;
     val_recall: number;
     lr: number;
+    cltd_q_min?: number;
     saved_best: boolean;
   }>;
+  thresholds?: {
+    common: {
+      pixel_threshold: number;
+      image_threshold: number;
+    };
+    validation_selected: {
+      pixel_threshold: number;
+      image_threshold: number;
+      selection_criterion: string;
+      val_pixel_f1: number;
+      val_image_f1: number;
+      val_image_fpr: number;
+    };
+  };
+  threshold_analysis?: Array<{
+    pixel_threshold: number;
+    image_threshold: number;
+    val_pixel_f1: number;
+    val_image_precision: number;
+    val_image_recall: number;
+    val_image_f1: number;
+    val_image_fpr: number;
+  }>;
+  image_level_metrics?: ImageLevelMetricRow[];
+  inference_benchmark?: InferenceBenchmark;
+  smoke_tests?: {
+    model: SmokeTestRow[];
+    application: SmokeTestRow[];
+  };
+  ablation?: Array<{
+    variant: string;
+    changed_factor: string;
+    seed: number;
+    epochs_steps: string;
+    val_f1: number;
+    test_iou: number;
+    test_f1: number;
+    q75_f1: number;
+    image_fpr_percent: number;
+  }>;
+  figures?: ResultFigure[];
   reproduction_cvpr2023: {
     upstream_commit: string;
     gpu: string;

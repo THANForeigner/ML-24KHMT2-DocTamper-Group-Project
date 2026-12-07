@@ -1,4 +1,4 @@
-"""Model availability diagnostics and checkpoint loading for DocTamper (DTD)."""
+"""Model availability diagnostics, SHA-256 checks, and adapter loading for DocTamper."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from functools import lru_cache
 import hashlib
 import importlib.util
 from pathlib import Path
-import sys
 from typing import Any
 
 from .config import (
@@ -16,9 +15,13 @@ from .config import (
     CheckpointSpec,
     DEFAULT_CHECKPOINTS_DIR,
     DEFAULT_UPSTREAM_DIR,
+    TILE_SIZE,
+    TILE_STRIDE,
     UPSTREAM_COMMIT,
     UPSTREAM_REPO_URL,
 )
+from .models.base import ForgeryModelAdapter
+from .models.registry import get_or_load_adapter
 
 
 class ModelNotReadyError(RuntimeError):
@@ -32,11 +35,15 @@ class ModelNotReadyError(RuntimeError):
 @dataclass
 class CheckpointStatus:
     id: str
+    model_id: str
+    run_id: str | None
     name: str
     short_name: str
     filename: str
     description: str
     training_domain: str
+    recommended_threshold: float
+    common_threshold: float
     selection_note: str
     val_summary: str
     test_summary: str
@@ -56,7 +63,7 @@ def _module_available(module_name: str) -> bool:
     return importlib.util.find_spec(module_name) is not None
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=32)
 def compute_sha256(path_str: str, mtime_ns: int, size: int) -> str:
     """Compute SHA-256 of a local weight file (cached by path, mtime, size)."""
     hasher = hashlib.sha256()
@@ -71,6 +78,31 @@ def _safe_sha256(path: Path) -> str | None:
         return None
     stat = path.stat()
     return compute_sha256(str(path), stat.st_mtime_ns, stat.st_size)
+
+
+def resolve_checkpoint_path(
+    spec: CheckpointSpec,
+    checkpoints_dir: Path = DEFAULT_CHECKPOINTS_DIR,
+) -> tuple[Path, bool]:
+    """Locate a checkpoint file across canonical and legacy paths beneath checkpoints_dir."""
+    for rel in spec.candidate_relpaths:
+        candidate = checkpoints_dir / rel
+        if candidate.is_file():
+            return candidate, True
+    # Default canonical target shown in setup instructions when absent
+    default_rel = spec.candidate_relpaths[0] if spec.candidate_relpaths else spec.filename
+    return checkpoints_dir / default_rel, False
+
+
+def resolve_backbone_path(
+    filename: str,
+    checkpoints_dir: Path = DEFAULT_CHECKPOINTS_DIR,
+) -> tuple[Path, bool]:
+    """Locate a pretrained backbone file in checkpoints/ or checkpoints/dtd/."""
+    for candidate in (checkpoints_dir / filename, checkpoints_dir / "dtd" / filename):
+        if candidate.is_file():
+            return candidate, True
+    return checkpoints_dir / filename, False
 
 
 def get_runtime_diagnostics(
@@ -100,8 +132,7 @@ def get_runtime_diagnostics(
 
     backbones: dict[str, dict[str, Any]] = {}
     for filename, meta in BACKBONE_FILES.items():
-        path = checkpoints_dir / filename
-        present = path.is_file()
+        path, present = resolve_backbone_path(filename, checkpoints_dir=checkpoints_dir)
         backbones[filename] = {
             "present": present,
             "path": str(path),
@@ -130,8 +161,7 @@ def inspect_checkpoint_status(
 ) -> CheckpointStatus:
     """Return full readiness and missing-requirement diagnostics for one checkpoint."""
     diag = get_runtime_diagnostics(checkpoints_dir=checkpoints_dir, upstream_dir=upstream_dir)
-    ckpt_path = checkpoints_dir / spec.filename
-    ckpt_present = ckpt_path.is_file()
+    ckpt_path, ckpt_present = resolve_checkpoint_path(spec, checkpoints_dir=checkpoints_dir)
 
     missing: list[str] = []
     for pkg_name, ok in diag["packages"].items():
@@ -145,24 +175,42 @@ def inspect_checkpoint_status(
         )
 
     for bname, binfo in diag["backbones"].items():
+        bpath = Path(binfo["path"])
         if not binfo["present"]:
-            missing.append(f"Trọng số backbone: {checkpoints_dir / bname}")
-
-    if not ckpt_present:
-        missing.append(f"Trọng số checkpoint: {ckpt_path}")
+            missing.append(f"Trọng số backbone: {bpath}")
+        else:
+            bsha = _safe_sha256(bpath)
+            expected_bsha = binfo.get("expected_sha256")
+            if expected_bsha and bsha != expected_bsha:
+                missing.append(
+                    f"Sai mã kiểm tra SHA-256 backbone: {bpath} "
+                    f"(nhận {(bsha or '')[:12]}…, kỳ vọng {str(expected_bsha)[:12]}…)"
+                )
 
     actual_sha = _safe_sha256(ckpt_path) if ckpt_present else None
     sha_verified: bool | None = None
     if actual_sha is not None and spec.expected_sha256 is not None:
         sha_verified = actual_sha == spec.expected_sha256
 
+    if not ckpt_present:
+        missing.append(f"Trọng số checkpoint: {ckpt_path}")
+    elif sha_verified is False:
+        missing.append(
+            f"Sai mã kiểm tra SHA-256 checkpoint: {ckpt_path} "
+            f"(nhận {(actual_sha or '')[:12]}…, kỳ vọng {str(spec.expected_sha256)[:12]}…)"
+        )
+
     return CheckpointStatus(
         id=spec.id,
+        model_id=spec.model_id,
+        run_id=spec.run_id,
         name=spec.name,
         short_name=spec.short_name,
-        filename=spec.filename,
+        filename=ckpt_path.name if ckpt_present else spec.filename,
         description=spec.description,
         training_domain=spec.training_domain,
+        recommended_threshold=spec.recommended_threshold,
+        common_threshold=spec.common_threshold,
         selection_note=spec.selection_note,
         val_summary=spec.val_summary,
         test_summary=spec.test_summary,
@@ -186,15 +234,12 @@ def list_checkpoint_statuses(
     ]
 
 
-_MODEL_CACHE: dict[tuple[str, str], Any] = {}
-
-
-def load_dtd_model(
+def load_dtd_adapter(
     checkpoint_id: str,
     checkpoints_dir: Path = DEFAULT_CHECKPOINTS_DIR,
     upstream_dir: Path = DEFAULT_UPSTREAM_DIR,
-) -> tuple[Any, CheckpointStatus, str]:
-    """Load and cache a real DTD model consistent with DTD_VN_Colab_Pipeline.ipynb."""
+) -> tuple[ForgeryModelAdapter, CheckpointStatus, str]:
+    """Load and cache the standardized ForgeryModelAdapter (DTDAdapter) via Model Registry."""
     if checkpoint_id not in CHECKPOINTS:
         raise ValueError(f"Checkpoint không hợp lệ: '{checkpoint_id}'.")
 
@@ -206,35 +251,34 @@ def load_dtd_model(
             missing_items=status.missing_requirements,
         )
 
-    import os
     import torch  # type: ignore
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    cache_key = (checkpoint_id, str(checkpoints_dir))
-    if cache_key in _MODEL_CACHE:
-        return _MODEL_CACHE[cache_key], status, device
+    # Resolve folder containing backbone weights (supports checkpoints/ or checkpoints/dtd/)
+    vph_path, _ = resolve_backbone_path("vph_imagenet.pt", checkpoints_dir=checkpoints_dir)
+    backbone_dir = vph_path.parent
 
-    # Add upstream DocTamper repo to sys.path so `from models.dtd import seg_dtd` resolves.
-    for path_entry in (str(upstream_dir), str(upstream_dir / "models")):
-        if path_entry not in sys.path:
-            sys.path.insert(0, path_entry)
+    adapter = get_or_load_adapter(
+        model_id=spec.model_id,
+        checkpoint_path=status.checkpoint_path,
+        device=device,
+        repo_dir=upstream_dir,
+        checkpoints_dir=backbone_dir,
+        tile_size=TILE_SIZE,
+        stride=TILE_STRIDE,
+    )
+    return adapter, status, device
 
-    # Patch PyTorch 2.6+ weights_only=False compatibility in memory via cwd containing backbones
-    # matching VN notebook Cell 6 (`vph_imagenet.pt` and `swin_imagenet.pt` loaded relative to cwd).
-    from models.dtd import seg_dtd  # type: ignore
 
-    prev_cwd = Path.cwd()
-    try:
-        os.chdir(checkpoints_dir)
-        model = seg_dtd("", 2).to(device)
-    finally:
-        os.chdir(prev_cwd)
-
-    ckpt = torch.load(status.checkpoint_path, map_location="cpu", weights_only=False)
-    state_dict = ckpt["state_dict"] if isinstance(ckpt, dict) and "state_dict" in ckpt else ckpt
-    state_dict = {k.replace("module.", ""): v for k, v in state_dict.items()}
-    model.load_state_dict(state_dict, strict=True)
-    model.eval()
-
-    _MODEL_CACHE[cache_key] = model
-    return model, status, device
+def load_dtd_model(
+    checkpoint_id: str,
+    checkpoints_dir: Path = DEFAULT_CHECKPOINTS_DIR,
+    upstream_dir: Path = DEFAULT_UPSTREAM_DIR,
+) -> tuple[Any, CheckpointStatus, str]:
+    """Backward-compatible helper returning the underlying PyTorch nn.Module via DTDAdapter."""
+    adapter, status, device = load_dtd_adapter(
+        checkpoint_id=checkpoint_id,
+        checkpoints_dir=checkpoints_dir,
+        upstream_dir=upstream_dir,
+    )
+    return getattr(adapter, "model", adapter), status, device

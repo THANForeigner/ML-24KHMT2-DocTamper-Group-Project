@@ -20,6 +20,7 @@ from .config import (
     MAX_DIMENSION,
     MAX_FILE_SIZE_BYTES,
     MIN_DIMENSION,
+    NON_JPEG_QUALITY,
     TILE_SIZE,
     TILE_STRIDE,
 )
@@ -39,7 +40,7 @@ class PreparedDocument:
     original_width: int
     original_height: int
     source_format: str
-    dct_source: Literal["native_jpeg", "transcoded_jpeg_q95"]
+    dct_source: Literal["native_jpeg", "non_jpeg_reencoded_qf100"]
     file_size_bytes: int
 
 
@@ -75,7 +76,7 @@ def validate_upload_metadata(
 
 
 def decode_and_validate_image(raw_bytes: bytes) -> tuple[Image.Image, str]:
-    """Decode raw bytes with Pillow, normalize EXIF orientation, and verify dimensions."""
+    """Decode raw bytes with Pillow, verify format and pixel dimensions."""
     try:
         img = Image.open(BytesIO(raw_bytes))
         img.load()
@@ -109,13 +110,12 @@ def extract_jpeg_dct_and_qtb(
     raw_bytes: bytes,
     img: Image.Image,
     source_format: str,
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, Literal["native_jpeg", "transcoded_jpeg_q95"]]:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, Literal["native_jpeg", "non_jpeg_reencoded_qf100"]]:
     """Extract RGB, Y-channel DCT coefficients (clipped to [0, 20]), and luminance Q-table.
 
-    Matches VNDocTamperDataset in notebooks/DTD_VN_Colab_Pipeline.ipynb:
-      jpeg = jio.read(path)
-      dct = np.clip(np.abs(jpeg.coef_arrays[0]), 0, 20).astype(np.int64)
-      qtb = jpeg.quant_tables[0].astype(np.int64)
+    Aligned with docs/experiment_protocol.md & DTDAdapter:
+    - Native RGB JPEG (orientation == 1) preserves original DCT/Q-table.
+    - Non-JPEG (PNG/WEBP) or EXIF-rotated JPEG is re-encoded to JPEG QF=100 in-memory.
     """
     try:
         import jpegio as jio
@@ -125,7 +125,6 @@ def extract_jpeg_dct_and_qtb(
             "Cần cài libjpeg-dev và jpegio==0.2.8 trước khi chạy inference DTD."
         ) from exc
 
-    # Check whether EXIF requires pixel rotation; if so, native JPEG DCT blocks would misalign.
     exif = img.getexif()
     orientation = exif.get(274, 1) if exif else 1
     can_use_native_jpeg = source_format == "JPEG" and orientation == 1 and img.mode == "RGB"
@@ -134,17 +133,16 @@ def extract_jpeg_dct_and_qtb(
         tmp_path = Path(tmp.name)
         if can_use_native_jpeg:
             tmp.write(raw_bytes)
-            dct_source: Literal["native_jpeg", "transcoded_jpeg_q95"] = "native_jpeg"
+            dct_source: Literal["native_jpeg", "non_jpeg_reencoded_qf100"] = "native_jpeg"
             rgb_img = img.convert("RGB")
         else:
             rgb_img = ImageOps.exif_transpose(img).convert("RGB")
-            rgb_img.save(tmp, format="JPEG", quality=95, subsampling=0)
-            dct_source = "transcoded_jpeg_q95"
+            rgb_img.save(tmp, format="JPEG", quality=NON_JPEG_QUALITY, subsampling=0)
+            dct_source = "non_jpeg_reencoded_qf100"
 
     try:
         jpeg = jio.read(str(tmp_path))
-        # Read back decoded JPEG RGB if transcoded so RGB pixels match DCT blocks exactly.
-        if dct_source == "transcoded_jpeg_q95":
+        if dct_source == "non_jpeg_reencoded_qf100":
             with Image.open(tmp_path) as decoded_jpg:
                 rgb_arr = np.asarray(decoded_jpg.convert("RGB"), dtype=np.uint8)
         else:
@@ -202,7 +200,6 @@ def compute_tile_origins(length: int, tile_size: int = TILE_SIZE, stride: int = 
 def pad_to_min_tile(rgb: np.ndarray, dct: np.ndarray, tile_size: int = TILE_SIZE) -> tuple[np.ndarray, np.ndarray]:
     """Pad RGB and DCT arrays with edge/zero replication when smaller than tile_size."""
     h, w = rgb.shape[:2]
-    # Align DCT shape to RGB shape (jpegio pads DCT coef_arrays to multiples of 8)
     dct_cropped = dct[:h, :w]
     if dct_cropped.shape != (h, w):
         pad_dh = max(0, h - dct_cropped.shape[0])

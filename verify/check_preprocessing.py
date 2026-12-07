@@ -193,11 +193,13 @@ def check_honest_gating_and_api_contract() -> int:
         assert decoded.size == (96, 64)
     checks += 1
 
-    # 4. Experiments data verbatim parity against notebooks
-    vn_nb = json.dumps(json.loads((REPO_ROOT / "notebooks" / "DTD_VN_Colab_Pipeline.ipynb").read_text()))
+    # 4. Experiments data verbatim parity against official run artifacts & repro notebook
+    run_metrics = REPO_ROOT / "results" / "vietnam" / "dtd" / "run_01_dtd_cltd_weighted" / "metrics"
+    ft_csv = (run_metrics / "exp2_finetuned_metrics.csv").read_text(encoding="utf-8")
+    fpr_csv = (run_metrics / "fpr_originals.csv").read_text(encoding="utf-8")
     repro_nb = json.dumps(json.loads((REPO_ROOT / "notebooks" / "recreate_dtd.ipynb").read_text()))
-    assert EXPERIMENTS_DATA["vn_comparison"][0]["finetuned"]["f1"] == 0.6915 and "0.6915" in vn_nb
-    assert EXPERIMENTS_DATA["vn_clean_fpr"]["image_level_fpr_percent_gt_01pct"] == 12.27 and "12.27" in vn_nb
+    assert EXPERIMENTS_DATA["vn_comparison"][0]["finetuned"]["f1"] == 0.6835 and "0.683539" in ft_csv
+    assert EXPERIMENTS_DATA["vn_clean_fpr"]["image_level_fpr_percent_gt_01pct"] == 9.94 and "9.93865" in fpr_csv
     assert EXPERIMENTS_DATA["reproduction_cvpr2023"]["table3"][2]["tampered_iou"] == 0.8287 and "0.828728" in repro_nb
     assert len(CHECKPOINTS) == 2
     checks += 1

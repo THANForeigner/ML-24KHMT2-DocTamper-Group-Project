@@ -9,6 +9,7 @@ import logging
 import math
 import os
 from pathlib import Path
+import re
 import sys
 import threading
 from typing import Any
@@ -31,6 +32,7 @@ from doctamper.config import (  # noqa: E402
     BACKBONE_FILES,
     CHECKPOINTS,
     DEFAULT_CHECKPOINTS_DIR,
+    DEFAULT_RESULTS_DIR,
     DEFAULT_UPSTREAM_DIR,
     MAX_DIMENSION,
     MAX_FILE_SIZE_BYTES,
@@ -46,7 +48,10 @@ from doctamper.model import (  # noqa: E402
     ModelNotReadyError,
     compute_sha256,
     get_runtime_diagnostics,
+    resolve_backbone_path,
+    resolve_checkpoint_path,
 )
+from doctamper.models.registry import list_registered_models  # noqa: E402
 from doctamper.preprocessing import (  # noqa: E402
     InputValidationError,
     validate_upload_metadata,
@@ -60,6 +65,7 @@ THRESHOLD_MAX = 0.90
 ALPHA_MIN = 0.20
 ALPHA_MAX = 0.85
 ALLOWED_PIL_FORMATS = {"JPEG", "PNG", "WEBP"}
+_SAFE_SLUG_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 # Serialize inspect_document calls across threadpool workers because upstream DTD
 # model initialization temporarily switches process CWD to locate backbone files.
@@ -140,27 +146,30 @@ def _preflight_image_header(raw_bytes: bytes) -> None:
 def _check_present_weight_hashes(
     checkpoint_id: str,
     checkpoints_dir: Path,
+    upstream_dir: Path,
 ) -> list[str]:
     """Verify SHA-256 of any present backbone or checkpoint before torch.load."""
     mismatches: list[str] = []
     for bname, meta in BACKBONE_FILES.items():
-        bpath = checkpoints_dir / bname
+        bpath, present = resolve_backbone_path(bname, checkpoints_dir=checkpoints_dir)
         expected = meta.get("sha256")
-        if bpath.is_file() and expected:
+        if present and expected:
             actual = _file_sha256(bpath)
             if actual != expected:
+                disp = _display_path(bpath, checkpoints_dir, upstream_dir)
                 mismatches.append(
-                    f"Sai mã kiểm tra SHA-256 backbone: checkpoints/{bname} "
+                    f"Sai mã kiểm tra SHA-256 backbone: {disp} "
                     f"(nhận {(actual or '')[:12]}…, kỳ vọng {expected[:12]}…)"
                 )
 
     spec = CHECKPOINTS[checkpoint_id]
-    ckpt_path = checkpoints_dir / spec.filename
-    if ckpt_path.is_file() and spec.expected_sha256:
+    ckpt_path, ckpt_present = resolve_checkpoint_path(spec, checkpoints_dir=checkpoints_dir)
+    if ckpt_present and spec.expected_sha256:
         actual = _file_sha256(ckpt_path)
         if actual != spec.expected_sha256:
+            disp = _display_path(ckpt_path, checkpoints_dir, upstream_dir)
             mismatches.append(
-                f"Sai mã kiểm tra SHA-256 checkpoint: checkpoints/{spec.filename} "
+                f"Sai mã kiểm tra SHA-256 checkpoint: {disp} "
                 f"(nhận {(actual or '')[:12]}…, kỳ vọng {spec.expected_sha256[:12]}…)"
             )
     return mismatches
@@ -179,7 +188,7 @@ def _build_status_snapshot(
     sanitized_backbones: dict[str, dict[str, Any]] = {}
     backbone_missing: list[str] = []
     for bname, binfo in raw_diag["backbones"].items():
-        bpath = checkpoints_dir / bname
+        bpath = Path(binfo["path"])
         present = bool(binfo["present"])
         expected_sha = binfo.get("expected_sha256")
         actual_sha = _file_sha256(bpath) if present else None
@@ -206,6 +215,7 @@ def _build_status_snapshot(
         "checkpoints_dir": _display_path(checkpoints_dir, checkpoints_dir, upstream_dir),
         "upstream_dir": _display_path(upstream_dir, checkpoints_dir, upstream_dir),
         "backbones": sanitized_backbones,
+        "registered_models": list_registered_models(),
     }
 
     base_missing: list[str] = []
@@ -221,8 +231,7 @@ def _build_status_snapshot(
 
     statuses: list[dict[str, Any]] = []
     for spec in CHECKPOINTS.values():
-        ckpt_path = checkpoints_dir / spec.filename
-        ckpt_present = ckpt_path.is_file()
+        ckpt_path, ckpt_present = resolve_checkpoint_path(spec, checkpoints_dir=checkpoints_dir)
         display_ckpt_path = _display_path(ckpt_path, checkpoints_dir, upstream_dir)
         actual_sha = _file_sha256(ckpt_path) if ckpt_present else None
         sha_verified: bool | None = (
@@ -243,11 +252,15 @@ def _build_status_snapshot(
         statuses.append(
             {
                 "id": spec.id,
+                "model_id": spec.model_id,
+                "run_id": spec.run_id,
                 "name": spec.name,
                 "short_name": spec.short_name,
-                "filename": spec.filename,
+                "filename": ckpt_path.name if ckpt_present else spec.filename,
                 "description": spec.description,
                 "training_domain": spec.training_domain,
+                "recommended_threshold": spec.recommended_threshold,
+                "common_threshold": spec.common_threshold,
                 "selection_note": spec.selection_note,
                 "val_summary": spec.val_summary,
                 "test_summary": spec.test_summary,
@@ -272,18 +285,21 @@ def _run_locked_inspect(**kwargs: Any) -> Any:
 def create_app(
     checkpoints_dir: Path | None = None,
     upstream_dir: Path | None = None,
+    results_dir: Path | None = None,
 ) -> FastAPI:
     """Create the FastAPI app with configurable paths for testing and deployment."""
     resolved_ckpt_dir = checkpoints_dir or DEFAULT_CHECKPOINTS_DIR
     resolved_upstream_dir = upstream_dir or DEFAULT_UPSTREAM_DIR
+    resolved_results_dir = (results_dir or DEFAULT_RESULTS_DIR).resolve()
     recent_runs: deque[dict[str, Any]] = deque(maxlen=25)
     recent_runs_lock = threading.Lock()
 
     app = FastAPI(
         title="DTD / VN — Document Forgery Detection API",
-        version="0.1.0",
+        version="0.2.0",
         description=(
-            "FastAPI service for DocTamper (CVPR 2023) Vietnamese document forgery inspection "
+            "FastAPI service backed by the standardized ForgeryModelAdapter registry "
+            "(DTD run_01_dtd_cltd_weighted) for Vietnamese document forgery inspection "
             "and verified experimental benchmark exploration."
         ),
     )
@@ -347,6 +363,26 @@ def create_app(
     def experiments() -> dict[str, Any]:
         return EXPERIMENTS_DATA
 
+    @app.get("/api/results/{model_id}/{run_id}/figures/{filename}")
+    def get_result_figure(model_id: str, run_id: str, filename: str) -> Response:
+        """Serve verified PNG evaluation and qualitative figures from results/vietnam/."""
+        for segment in (model_id, run_id, filename):
+            if not _SAFE_SLUG_RE.match(segment) or ".." in segment:
+                raise HTTPException(status_code=404, detail="Figure not found.")
+        if not filename.lower().endswith(".png"):
+            raise HTTPException(status_code=404, detail="Figure not found.")
+
+        vietnam_root = (resolved_results_dir / "vietnam").resolve()
+        candidate = (vietnam_root / model_id / run_id / "figures" / filename).resolve()
+        if not candidate.is_relative_to(vietnam_root) or not candidate.is_file():
+            raise HTTPException(status_code=404, detail="Figure not found.")
+
+        return FileResponse(
+            candidate,
+            media_type="image/png",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+
     @app.post("/api/inspect")
     async def inspect(
         file: UploadFile = File(...),
@@ -380,14 +416,15 @@ def create_app(
             )
 
         try:
-            # Fast-fail metadata and image header bounds before decompressing full pixel buffers
             validate_upload_metadata(file.filename, file.content_type, raw_bytes)
             _preflight_image_header(raw_bytes)
         except InputValidationError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         # Enforce SHA-256 verification for present weights before torch.load(..., weights_only=False)
-        hash_mismatches = _check_present_weight_hashes(checkpoint_id, resolved_ckpt_dir)
+        hash_mismatches = _check_present_weight_hashes(
+            checkpoint_id, resolved_ckpt_dir, resolved_upstream_dir
+        )
         if hash_mismatches:
             return JSONResponse(
                 status_code=503,
@@ -443,6 +480,8 @@ def create_app(
             recent_runs.appendleft(
                 {
                     "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "model_id": result.model_id,
+                    "run_id": result.run_id,
                     "checkpoint_id": result.checkpoint_id,
                     "device": result.device,
                     "resolution": f"{result.width}x{result.height}",

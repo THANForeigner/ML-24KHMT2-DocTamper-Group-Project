@@ -1,4 +1,4 @@
-"""End-to-end DTD inference, sliding-window stitching, and PNG overlay rendering."""
+"""End-to-end document forgery inference via ForgeryModelAdapter and PNG overlay rendering."""
 
 from __future__ import annotations
 
@@ -10,15 +10,15 @@ import time
 from typing import Any
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from .config import DEFAULT_CHECKPOINTS_DIR, DEFAULT_UPSTREAM_DIR, TILE_SIZE, TILE_STRIDE
-from .model import load_dtd_model
+from .model import load_dtd_adapter
+from .models.base import validate_probability_map
 from .preprocessing import (
     PreparedDocument,
     compute_tile_origins,
     decode_and_validate_image,
-    extract_jpeg_dct_and_qtb,
     normalize_rgb_chw,
     pad_to_min_tile,
     validate_upload_metadata,
@@ -27,6 +27,8 @@ from .preprocessing import (
 
 @dataclass
 class InspectionResult:
+    model_id: str
+    run_id: str | None
     checkpoint_id: str
     checkpoint_name: str
     checkpoint_file: str
@@ -36,6 +38,7 @@ class InspectionResult:
     height: int
     source_format: str
     dct_source: str
+    warning: str | None
     file_size_bytes: int
     tiles_evaluated: int
     threshold: float
@@ -66,12 +69,7 @@ def _encode_png_b64(img: Image.Image) -> str:
 
 
 def _prob_to_heatmap_rgb(prob_map: np.ndarray) -> np.ndarray:
-    """Map probability [0, 1] to a high-contrast forensic amber/crimson colormap.
-
-    Low probability -> deep slate (#172c35)
-    Mid probability -> warm amber (#d9822b)
-    High probability -> alert vermilion (#c93b2b) / bright citrus peak (#f2df80)
-    """
+    """Map probability [0, 1] to a high-contrast forensic amber/crimson colormap."""
     p = np.clip(prob_map, 0.0, 1.0)
     stops = np.array([0.0, 0.25, 0.5, 0.8, 1.0], dtype=np.float32)
     r = np.interp(p, stops, [23, 17, 217, 201, 245])
@@ -91,12 +89,12 @@ def render_forensic_visuals(
     heatmap_rgb = _prob_to_heatmap_rgb(prob_map)
     heatmap_img = Image.fromarray(heatmap_rgb, mode="RGB")
 
-    binary_mask = (prob_map >= threshold).astype(np.uint8)
+    # Protocol binarization: strict > threshold (matches docs/experiment_protocol.md)
+    binary_mask = (prob_map > threshold).astype(np.uint8)
     mask_img = Image.fromarray(binary_mask * 255, mode="L")
 
-    # Overlay blends warm crimson highlight only where probability is meaningful (> 0.15)
     alpha = float(np.clip(overlay_alpha, 0.1, 0.9))
-    blend_weight = np.where(prob_map >= threshold, alpha, np.clip(prob_map * alpha * 0.45, 0.0, 0.2))
+    blend_weight = np.where(prob_map > threshold, alpha, np.clip(prob_map * alpha * 0.45, 0.0, 0.2))
     blend_weight = blend_weight[..., None]
     highlight_color = np.array([201, 59, 43], dtype=np.float32).reshape(1, 1, 3)
     overlay_arr = (
@@ -117,7 +115,7 @@ def run_dtd_probability_map(
     doc: PreparedDocument,
     device: str,
 ) -> tuple[np.ndarray, int]:
-    """Run DTD over 512x512 tiles (single pass for 512x512) and stitch probability map."""
+    """Run raw PyTorch DTD model over 512x512 tiles and stitch probability map."""
     import torch  # type: ignore
 
     rgb_pad, dct_pad = pad_to_min_tile(doc.rgb, doc.dct, tile_size=TILE_SIZE)
@@ -155,7 +153,7 @@ def run_dtd_probability_map(
                 tile_count += 1
 
     stitched = prob_accum / np.maximum(weight_accum, 1.0)
-    return stitched[: doc.original_height, : doc.original_width], tile_count
+    return stitched[: doc.original_height, : doc.original_width].astype(np.float32), tile_count
 
 
 def inspect_document(
@@ -168,63 +166,68 @@ def inspect_document(
     checkpoints_dir: Path = DEFAULT_CHECKPOINTS_DIR,
     upstream_dir: Path = DEFAULT_UPSTREAM_DIR,
 ) -> InspectionResult:
-    """Validate, preprocess, run real DTD checkpoint inference, and render overlays."""
+    """Validate, run ForgeryModelAdapter inference via Model Registry, and render visuals."""
     t_total0 = time.perf_counter()
 
     # 1. Validate format, size, and pixel dimensions up front (returns 400 on bad input).
     validate_upload_metadata(filename, content_type, raw_bytes)
     img, source_format = decode_and_validate_image(raw_bytes)
 
-    # 2. Ensure real DTD checkpoint and ML runtime are available (returns 503 if missing).
-    model, ckpt_status, device = load_dtd_model(
+    # 2. Ensure real model adapter, checkpoint, and ML runtime are available (returns 503 if missing).
+    adapter, ckpt_status, device = load_dtd_adapter(
         checkpoint_id,
         checkpoints_dir=checkpoints_dir,
         upstream_dir=upstream_dir,
     )
 
-    t_pre0 = time.perf_counter()
-    rgb, dct, qtb, dct_source = extract_jpeg_dct_and_qtb(raw_bytes, img, source_format)
-    height, width = rgb.shape[:2]
-    doc = PreparedDocument(
-        rgb=rgb,
-        dct=dct,
-        qtb=qtb,
-        original_width=width,
-        original_height=height,
-        source_format=source_format,
-        dct_source=dct_source,
-        file_size_bytes=len(raw_bytes),
-    )
-    preprocess_ms = (time.perf_counter() - t_pre0) * 1000.0
+    # 3. Delegate inference to the standardized ForgeryModelAdapter contract.
+    if hasattr(adapter, "predict_with_metadata"):
+        prob_map, meta = adapter.predict_with_metadata(raw_bytes)
+        rgb = meta["rgb"]
+        dct_source = str(meta.get("dct_policy", "native_jpeg"))
+        warning = meta.get("warning")
+        tile_count = int(meta.get("tiles_evaluated", 1))
+        preprocess_ms = float(meta.get("preprocess_ms", 0.0))
+        model_ms = float(meta.get("model_ms", 0.0))
+    else:
+        t_mod0 = time.perf_counter()
+        prob_map, warning = adapter.predict_with_warning(raw_bytes)
+        model_ms = (time.perf_counter() - t_mod0) * 1000.0
+        rgb = np.asarray(ImageOps.exif_transpose(img).convert("RGB"), dtype=np.uint8)
+        dct_source = "native_jpeg" if source_format == "JPEG" else "non_jpeg_reencoded_qf100"
+        tile_count = 1
+        preprocess_ms = 0.0
 
-    t_mod0 = time.perf_counter()
-    prob_map, tile_count = run_dtd_probability_map(model, doc, device=device)
-    model_ms = (time.perf_counter() - t_mod0) * 1000.0
+    height, width = rgb.shape[:2]
+    prob_map = validate_probability_map(prob_map, expected_shape=(height, width))
 
     t_ren0 = time.perf_counter()
     orig_b64, overlay_b64, heatmap_b64, mask_b64 = render_forensic_visuals(
-        doc.rgb, prob_map, threshold=threshold, overlay_alpha=overlay_alpha
+        rgb, prob_map, threshold=threshold, overlay_alpha=overlay_alpha
     )
     render_ms = (time.perf_counter() - t_ren0) * 1000.0
     total_ms = (time.perf_counter() - t_total0) * 1000.0
 
-    binary = prob_map >= threshold
+    binary = prob_map > threshold
     suspected_pixels = int(binary.sum())
     total_pixels = int(prob_map.size)
     suspected_pct = (suspected_pixels / total_pixels * 100.0) if total_pixels else 0.0
     mean_suspected = float(prob_map[binary].mean()) if suspected_pixels > 0 else 0.0
 
     return InspectionResult(
+        model_id=ckpt_status.model_id,
+        run_id=ckpt_status.run_id,
         checkpoint_id=ckpt_status.id,
         checkpoint_name=ckpt_status.name,
         checkpoint_file=ckpt_status.filename,
         checkpoint_sha256=ckpt_status.checkpoint_sha256,
         device=device,
-        width=doc.original_width,
-        height=doc.original_height,
-        source_format=doc.source_format,
-        dct_source=doc.dct_source,
-        file_size_bytes=doc.file_size_bytes,
+        width=width,
+        height=height,
+        source_format=source_format,
+        dct_source=dct_source,
+        warning=warning,
+        file_size_bytes=len(raw_bytes),
         tiles_evaluated=tile_count,
         threshold=float(threshold),
         overlay_alpha=float(overlay_alpha),
