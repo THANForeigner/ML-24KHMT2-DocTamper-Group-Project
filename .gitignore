@@ -42,6 +42,12 @@ node_modules/
 dist/
 .next/
 
+# Local OpenSpec files
+/openspec/
+/.agents/skills/.openspec-target
+/.agents/skills/openspec/
+/.agents/skills/openspec-*/
+
 # LaTeX intermediate files (keep final PDFs)
 *.aux
 *.bbl
