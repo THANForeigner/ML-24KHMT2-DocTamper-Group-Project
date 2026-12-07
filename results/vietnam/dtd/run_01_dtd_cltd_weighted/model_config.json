@@ -1,0 +1,11 @@
+{
+  "model_architecture_backbone": "DTD (Document Tampering Detector) — Swin Transformer (Visual) + VPH/FPH (DCT Frequency) + Multi-View Iterative Decoder",
+  "upstream_commit_paper_pretrained": "Qu et al. CVPR 2023 | commit=2d53389932f72941575adbb595377955d366881c | pretrained=dtd_doctamper.pth (DocTamper synthetic English/Chinese)",
+  "input_resolution_preprocessing": "512x512 RGB ImageNet-normalized + Y-channel DCT clipped [0,20] + 8x8 Q-table via jpegio",
+  "total_parameters": 66925292,
+  "trainable_parameters": 66924851,
+  "loss_optimizer_scheduler_lr": "CrossEntropyLoss + LovaszLoss(multiclass) | AdamW(wd=1e-4) | CosineAnnealingLR(eta_min=1e-05) | lr=0.0001",
+  "batch_size_effective_epochs": "batch_size=8, effective_batch_size=8, epochs=30",
+  "augmentation_sampling_seed": "CLTD dynamic JPEG (p=0.5, q_min 100->75, T=350) | WeightedRandomSampler=True | seed=42",
+  "gpu_python_pytorch_training_time": "Tesla T4 | Python 3.13.16 | PyTorch 2.14.1+cu130 | 17500.6s"
+}

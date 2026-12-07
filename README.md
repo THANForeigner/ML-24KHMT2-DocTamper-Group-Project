@@ -73,9 +73,11 @@ directories for that run to avoid overwriting previous artifacts.
 
 The Vietnamese notebook still needs its environment and upstream commit pinned.
 Its CLTD schedule and propagation of schedule updates to DataLoader workers
-need verification before a new training run. Its current JPEG robustness and
-clean-image analysis evaluate only the fine-tuned model; evaluate the pretrained
-model under the same conditions before claiming improvements on those measures.
+need verification before a new training run. Its current JPEG robustness analysis evaluates only the fine-tuned model;
+evaluate the pretrained model under the same conditions before claiming
+improvements on that measure. See [experiment_protocol.md](docs/experiment_protocol.md)
+for the finalized team evaluation protocol (clean `originals` are reserved for
+human visual reference and leakage audits only).
 
 The reproduction and Vietnamese notebooks use different metric aggregation
 protocols. Document them explicitly; do not compare their scores as equivalent.

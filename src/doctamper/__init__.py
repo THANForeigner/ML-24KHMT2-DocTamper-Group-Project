@@ -1,4 +1,4 @@
-"""Shared inference, preprocessing, and experiment registry for DocTamper (DTD)."""
+"""Shared inference, model adapters, evaluation toolkit, and experiment registry for DocTamper."""
 
 from .config import (
     ALLOWED_EXTENSIONS,

@@ -1,0 +1,7 @@
+Test case,Expected,Status,Notes
+Load best checkpoint outside notebook,Thành công,PASS,Loaded via standalone src/models/dtd/adapter.py
+JPG upload,Label + score + mask + overlay,PASS,"score=0.0000, label=0, shape=(512, 512)"
+PNG upload,Đúng contract hoặc báo giới hạn rõ ràng,PASS,"Re-encoded QF=100 for DCT; shape=(512, 512)"
+Large/non-square upload,Map đúng kích thước (600x900),PASS,"output shape=(600, 900)"
+Corrupt image,Lỗi có kiểm soát,PASS,ValueError: Invalid image bytes: OpenCV failed to decode image.
+Registry switch model,Load đúng checkpoint và adapter,PASS,Registry instantiation & inference succeeded

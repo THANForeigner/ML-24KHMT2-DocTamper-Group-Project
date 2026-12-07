@@ -1,0 +1,5 @@
+Operating_point,Actual / Predicted,Clean (0),Tampered (1)
+"Common (0.5, 0.001)",Clean (0),734,81
+"Common (0.5, 0.001)",Tampered (1),250,565
+Validation-selected,Clean (0),721,94
+Validation-selected,Tampered (1),241,574

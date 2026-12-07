@@ -1,0 +1,14 @@
+{
+  "common": {
+    "pixel_threshold": 0.5,
+    "image_threshold": 0.001
+  },
+  "validation_selected": {
+    "pixel_threshold": 0.3,
+    "image_threshold": 0.001,
+    "selection_criterion": "best Val pixel F1 then best Val image F1",
+    "val_pixel_f1": 0.7173309665165031,
+    "val_image_f1": 0.7925016160310278,
+    "val_image_fpr": 0.14041514041514042
+  }
+}

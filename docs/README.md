@@ -9,6 +9,9 @@ Create these documents as the corresponding team work becomes available:
 - `experiment_protocol.md`: dataset versions, fixed splits and leakage checks,
   validation-based checkpoint selection, seeds, environments, metrics, and
   fair comparison conditions.
+- `metrics_robustness_error_analysis.md`: Lab 3 metric reconciliation,
+  reproduction and Vietnamese pipeline verification, JPEG robustness analysis,
+  and failure/error analysis for DTD.
 
 The experiment protocol should distinguish:
 
@@ -23,8 +26,9 @@ aggregation schemes as interchangeable.
 
 Validate the Vietnamese notebook's CLTD worker updates and schedule before
 claiming the described curriculum was executed. Record deviations from the
-paper. Evaluate both checkpoints for robustness and false positives when making
-comparative claims; choose thresholds using validation, not test results.
+paper. Evaluate both checkpoints for JPEG robustness when making comparative
+claims; choose thresholds using validation, not test results. Clean originals
+are used only for human visual reference and leakage audits, not as model inputs.
 
 The repository supports both model improvement and a website. The assignment
 asks for exactly one primary direction in Section 3.4; identify that direction

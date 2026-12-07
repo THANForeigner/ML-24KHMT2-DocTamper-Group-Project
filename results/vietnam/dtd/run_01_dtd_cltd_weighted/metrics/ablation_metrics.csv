@@ -1,0 +1,2 @@
+Variant,Changed factor,Seed,Epochs/steps,Val F1,Test IoU,Test F1,Q75 F1,Image FPR (%)
+Improved (CLTD + WeightedRandomSampler),"WeightedRandomSampler=True, T_CLTD=350",42,30 epochs / 11130 steps,0.7123768114474877,0.5192247315152343,0.6835390719283162,0.5581023153871266,9.938650306748466
