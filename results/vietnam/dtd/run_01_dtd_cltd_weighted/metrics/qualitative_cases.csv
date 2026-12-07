@@ -1,0 +1,13 @@
+sample_key,tamper_type,case_group,IoU,Precision,Recall,GT area (%),Pred area (%),Error type,Observation
+test/Generation/1682_d8d8a058_cut_02,Generation,good,0.9726528854435831,0.9817430993262334,0.9905701754385965,1.739501953125,1.7551422119140625,None / Accurate,"GT=1.74%, Pred=1.76%, IoU=0.973"
+test/CopyMove/1882_cut_02,CopyMove,good,0.9085765336509827,1.0,0.9085765336509827,1.280975341796875,1.1638641357421875,None / Accurate,"GT=1.28%, Pred=1.16%, IoU=0.909"
+test/Splicing/2088_cut_02,Splicing,good,0.9296686416502085,0.9901834755171205,0.9383167220376523,3.444671630859375,3.2642364501953125,None / Accurate,"GT=3.44%, Pred=3.26%, IoU=0.930"
+test/Generation/1713_409a3198_cut_02,Generation,failure,0.0,0.0,0.0,0.508880615234375,0.1972198486328125,Mixed FN/FP,"GT=0.51%, Pred=0.20%, IoU=0.000"
+test/CopyMove/1821_cut_01,CopyMove,failure,0.0,0.0,0.0,1.495361328125,0.0,Complete FN (Missed),"GT=1.50%, Pred=0.00%, IoU=0.000"
+test/Splicing/1961_cut_01,Splicing,failure,0.0,0.0,0.0,0.19073486328125,0.0,Complete FN (Missed),"GT=0.19%, Pred=0.00%, IoU=0.000"
+test/Generation/1696_134f5ee7_cut_02,Generation,representative,0.8055091819699499,0.8529255789287609,0.9354400930593253,1.967620849609375,2.1579742431640625,None / Accurate,"GT=1.97%, Pred=2.16%, IoU=0.806"
+test/Generation/1751_59b191d9_cut_02,Generation,representative,0.007364341085271318,1.0,0.007364341085271318,0.98419189453125,0.0072479248046875,Partial FN (Under-segmentation),"GT=0.98%, Pred=0.01%, IoU=0.007"
+test/CopyMove/1901_cut_02,CopyMove,representative,0.0,0.0,0.0,0.396728515625,0.0,Complete FN (Missed),"GT=0.40%, Pred=0.00%, IoU=0.000"
+test/CopyMove/1907_cut_01,CopyMove,representative,0.0559218004091839,0.4377224199288256,0.060249816311535635,1.5575408935546875,0.214385986328125,Mixed FN/FP,"GT=1.56%, Pred=0.21%, IoU=0.056"
+test/Splicing/2002_cut_01,Splicing,representative,0.7517006802721088,1.0,0.7517006802721088,0.336456298828125,0.2529144287109375,None / Accurate,"GT=0.34%, Pred=0.25%, IoU=0.752"
+test/Splicing/2028_cut_01,Splicing,representative,0.40404040404040403,1.0,0.40404040404040403,0.5664825439453125,0.2288818359375,Mixed FN/FP,"GT=0.57%, Pred=0.23%, IoU=0.404"

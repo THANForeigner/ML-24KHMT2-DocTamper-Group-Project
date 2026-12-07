@@ -1,0 +1,8 @@
+Test case,Expected result,Status,Notes
+Load checkpoint,"Load đúng architecture, strict=True",PASS,"params=66,925,292"
+JPEG 512x512,"512x512, float32, finite, [0,1]",PASS,"shape=(512, 512), range=[0.0914,0.2886]"
+PNG,"Same size, finite, DCT policy documented",PASS,Policy: re-encode PNG to JPEG QF=100 in-memory for DCT/QTB
+Non-square / large image,Map same size (640x800),PASS,Sliding window 512/stride 384 aligned to 8x8 DCT grid
+Invalid bytes,Controlled ValueError,PASS,Raised ValueError: Invalid image bytes: OpenCV failed to decode image.
+Forward/backward (train),Finite loss and gradients,PASS,loss=0.3943 (bs=2)
+Reload best checkpoint,Repeatable inference within 1e-5,PASS,max_abs_diff=0.00e+00

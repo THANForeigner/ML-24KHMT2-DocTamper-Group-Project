@@ -1,0 +1,2 @@
+Model,Device,Precision mode,Input size,Batch size,N timed,Params,Weights size (MB),Preprocess mean (ms),Forward mean (ms),Postprocess mean (ms),E2E mean (ms),E2E P95 (ms),Peak VRAM (MB)
+DTD,Tesla T4,AMP FP16,512x512,1,100,66925292,257.2002782821655,17.454599829979998,75.00448393988336,1.1987566801690264,93.65784045003238,102.5886482993883,1943.771484375

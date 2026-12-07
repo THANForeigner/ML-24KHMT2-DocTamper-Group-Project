@@ -1,0 +1,28 @@
+{
+  "model_id": "dtd",
+  "run_id": "run_01_dtd_cltd_weighted",
+  "timestamp_start": "2026-12-07T06:59:33.122144",
+  "status": "completed",
+  "seed": 42,
+  "upstream_repo": "https://github.com/qcf-568/DocTamper",
+  "upstream_commit": "2d53389932f72941575adbb595377955d366881c",
+  "pretrained_checkpoint": "dtd_doctamper.pth",
+  "pretrained_checkpoint_sha256": "81291d19e0c92fd56a8e76f422114a9c6bc6f67f4ac03a0facc18a045894a8c1",
+  "dataset_name": "Vietnam Document Forgery V02",
+  "dataset_manifest_sha256": "a06551bb0067fa94e0b70e33cccc8ac30df92f55845dea27ff05b05c52181bbc",
+  "best_checkpoint_sha256": "e431e5711eead01cc95032912882746d93a886fe033a27d774ea0e8bb67f7c25",
+  "python_version": "3.13.16",
+  "os": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "gpu": "Tesla T4",
+  "cuda_version": "13.0",
+  "packages": {
+    "torch": "2.14.1+cu130",
+    "torchvision": "0.29.1+cu130",
+    "timm": "0.9.16",
+    "segmentation_models_pytorch": "0.6.0",
+    "opencv": "4.14.0",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3"
+  },
+  "timestamp_end": "2026-12-07T12:01:51.840799"
+}
