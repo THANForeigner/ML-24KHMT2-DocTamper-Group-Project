@@ -1,0 +1,38 @@
+# Version control & editor state
+.git
+.gitignore
+.100x
+.vscode
+.idea
+.DS_Store
+
+# Python local environments & caches
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.ipynb_checkpoints
+*.egg-info
+uv.lock
+
+# Frontend build artifacts & dependencies (rebuilt cleanly in Docker stage 1)
+app/frontend/node_modules
+app/frontend/dist
+app/frontend/*.tsbuildinfo
+
+# Large weights, upstream clone, datasets, notebooks, and reports
+# (Checkpoints are mounted via volume or auto-downloaded at startup;
+#  upstream DocTamper is cloned at the pinned commit inside Dockerfile.)
+checkpoints/*.pt
+checkpoints/*.pth
+checkpoints/dtd
+external
+data
+notebooks
+report
+verify
+tests
+results/**/predictions
+results/**/logs
+results/**/tensorboard
