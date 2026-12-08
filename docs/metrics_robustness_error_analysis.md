@@ -1,7 +1,7 @@
 # Metrics, Kiểm chứng Kết quả, Robustness và Phân tích Lỗi (Lab 3 — DTD)
 
-**Phạm vi:** Kiểm chứng kết quả tái hiện DTD trên DocTamper gốc ([recreate_dtd.ipynb](../notebooks/recreate_dtd.ipynb)) và thực nghiệm DTD trên Vietnam Document Forgery V02 ([DTD_VN_Colab_Pipeline.ipynb](../notebooks/DTD_VN_Colab_Pipeline.ipynb)).  
-**Chuẩn áp dụng:** [docs/experiment_protocol.md](experiment_protocol.md) và bộ công cụ kiểm chứng [src/doctamper/eval/](../src/doctamper/eval/).
+**Phạm vi:** Kiểm chứng kết quả tái hiện DTD trên DocTamper gốc ([recreate_dtd.ipynb](../notebooks/recreate_dtd.ipynb)) và thực nghiệm DTD chuẩn hóa trên Vietnam Document Forgery V02 ([run_01_dtd_cltd_weighted](../results/vietnam/dtd/run_01_dtd_cltd_weighted/), [DTD_VN_Colab_Pipeline_Protocol_Compliant.ipynb](../notebooks/DTD_VN_Colab_Pipeline_Protocol_Compliant.ipynb)).  
+**Chuẩn áp dụng:** [docs/experiment_protocol.md](experiment_protocol.md) và bộ kiểm chứng [src/doctamper/eval/](../src/doctamper/eval/).
 
 ---
 
@@ -14,22 +14,22 @@
 - $\text{IoU} = \frac{TP}{TP + FP + FN}$, $\text{F1} = \frac{2TP}{2TP + FP + FN} = \frac{2 \cdot \text{IoU}}{1 + \text{IoU}}$
 - **Robustness delta (Bước 7):** $\text{F1\_drop} = \text{F1}_{\text{Original}} - \text{F1}_{Q}$, $\text{F1\_retention} = \frac{\text{F1}_{Q}}{\text{F1}_{\text{Original}}}$
 
-### 1.2. Khác biệt bắt buộc phải lưu ý giữa 2 notebook
-| Khía cạnh | `recreate_dtd.ipynb` (Paper gốc) | `DTD_VN_Colab_Pipeline.ipynb` (Việt Nam) |
+### 1.2. Khác biệt bắt buộc phải lưu ý giữa 2 pipeline
+| Khía cạnh | `recreate_dtd.ipynb` (Paper gốc) | `run_01_dtd_cltd_weighted` (Việt Nam) |
 | --- | --- | --- |
 | **IoU (`tampered_iou`)** | Micro-average trên histogram `2×2` toàn tập | Micro-average trên `TP/FP/FN` toàn tập |
 | **Precision & Recall** | Trung bình theo **batch 6 ảnh** (`batch_sum / batches`) | Micro-average trên **toàn bộ pixel** |
 | **F1-score** | Tính từ `P_avg` và `R_avg` theo batch | Tính từ `TP, FP, FN` micro-average |
 | **Nhãn Ground Truth** | Mask bám sát nét chữ | **Rectangle ROI Mask** (chứa cả nền quanh chữ) |
 
-> **Lưu ý kiểm chứng:** Ở `TestingSet Q75` trong `recreate_dtd.ipynb`, `tampered_iou = 0.8287` nhưng `F1 = 0.7925` (nếu cùng micro-average thì $2 \times 0.8287 / 1.8287 = 0.9063$). Ngược lại, ở `DTD_VN_Colab_Pipeline.ipynb`, $2 \times 0.5285 / 1.5285 = 0.6915$ khớp tuyệt đối. Do đó **không được so sánh trực tiếp F1 giữa 2 bảng như cùng một định nghĩa**.
+> **Lưu ý:** Ở `TestingSet Q75` (`recreate_dtd.ipynb`), `tampered_iou = 0.8287` nhưng `F1 = 0.7925` do khác cách tổng hợp; trong khi ở `run_01_dtd_cltd_weighted`, $2 \times 0.519225 / 1.519225 = 0.683539$ khớp tuyệt đối. Do đó **không so sánh trực tiếp F1 giữa 2 bảng như cùng một định nghĩa**.
 
 ---
 
 ## 2. Kiểm chứng kết quả (Verification & Audit)
 
 ### 2.1. Kiểm chứng tái hiện paper gốc (`recreate_dtd.ipynb`)
-- **Môi trường đã khóa:** NVIDIA A100-SXM4-80GB, Python `3.10.19`, PyTorch `2.7.1+cu128`, upstream commit `2d53389932f72941575adbb595377955d366881c`, đủ SHA-256 cho `dtd_doctamper.pth`, `vph_imagenet.pt`, `swin_imagenet.pt`, `qt_table.pk`.
+- **Môi trường đã khóa:** NVIDIA A100-SXM4-80GB, Python `3.10.19`, PyTorch `2.7.1+cu128`, upstream commit `2d53389932f72941575adbb595377955d366881c`, xác minh đủ SHA-256 cho toàn bộ weights.
 - **Đối chiếu Table 3 (QF=75, tổng 50.000 ảnh):**
 
 | Split | Samples | IoU (Repro) | IoU (Paper) | P (Repro / Paper) | R (Repro / Paper) | F1 (Repro / Paper) | Sai lệch tối đa |
@@ -38,24 +38,23 @@
 | **SCD** | 18.000 | 0.6919 | 0.691 | 0.7452 / 0.745 | 0.7629 / 0.762 | 0.7540 / 0.754 | +0.0009 |
 | **TestingSet** | 30.000 | 0.8287 | 0.828 | 0.8143 / 0.814 | 0.7719 / 0.771 | 0.7925 / 0.792 | +0.0009 |
 
-- **Đối chiếu Table 5 & Table 7 (làm tròn 2 chữ số thập phân):**
-  - **Table 5:** khớp **6/6** cấu hình (`Q75, Q90` trên `FCD, SCD, TestingSet`).
-  - **Table 7:** khớp **11/12** cấu hình (duy nhất `FCD Q80` đạt `0.784989 → 0.78` so với paper `0.79`, lệch `0.005` do khác phiên bản PyTorch/CUDA FP16).
-- **Kết luận:** Tái hiện paper gốc **đạt độ tin cậy cao** (sai số toàn bộ `< 0.001` ở 3 chữ số).
+- **Table 5 & Table 7 (làm tròn 2 chữ số):** Table 5 khớp **6/6**, Table 7 khớp **11/12** (`FCD Q80` đạt `0.784989 → 0.78` vs paper `0.79`). → **Tái hiện đạt độ tin cậy cao.**
 
-### 2.2. Kiểm chứng thực nghiệm tiếng Việt (`DTD_VN_Colab_Pipeline.ipynb`)
-- **Dữ liệu:** 4.607 triplets hợp lệ — Train `2.973` (Generation 1.227, CopyMove 1.167, Splicing 579), Val `819` (282 / 269 / 268), Test `815` (275 / 270 / 270).
-- **Huấn luyện:** GPU NVIDIA L4, PyTorch `2.14.1+cu130`, 30 epochs (`371 steps/epoch`, ~310s/epoch ≈ 2,6 giờ), `BATCH_SIZE=8`, `AdamW (lr=1e-4 → 1e-5)`, `CE + Lovász`, `WeightedRandomSampler`.
-- **Kiểm tra quá khớp Val–Test:** Best checkpoint tại **Epoch 27/30** đạt `Val F1 = 0.7016` (`Val IoU = 0.5404`), đánh giá trên Test đạt `Test F1 = 0.6915` (`Test IoU = 0.5285`). Độ lệch `Val - Test = +0.0101` rất nhỏ → không bị overfitting vào tập validation.
+### 2.2. Kiểm chứng thực nghiệm tiếng Việt mới (`run_01_dtd_cltd_weighted`)
+- **Dataset audit (`dataset_audit.csv`):** 4.607/4.607 triplets hợp lệ (Train `2.973`, Val `819`, Test `815`), `0` file corrupt, `0` sai kích thước, `0` empty mask, **`source=0, hash=0` cross-split overlap** (donor leakage Splicing không thể kiểm tra do thiếu metadata donor).
+- **Provenance & cấu hình:** Tesla T4, PyTorch `2.14.1+cu130`, `seed = 42`, upstream commit `2d53389932f72941575adbb595377955d366881c`, đủ SHA-256 cho manifest (`a06551bb...`) và best checkpoint (`e431e571...`), 30 epochs (`17.500,6s`, Peak VRAM `12.727 MB`), `T_CLTD = 350`, `WeightedRandomSampler = True`.
+- **Kiểm chứng toán học độc lập từ 815 dòng `test_per_sample_iou.csv`:**
+  - Tái tính micro-average `IoU, Precision, Recall, F1` cho `All`, `Generation`, `CopyMove`, `Splicing`: khớp **tuyệt đối (`max_diff ≤ 5.55e-17`)** với `exp2_finetuned_metrics.csv`.
+  - Tái tính `F1_drop` và `F1_retention` từ `robustness_jpeg.csv`: khớp **tuyệt đối (`max_diff ≤ 8.33e-17`)** với `robustness_delta.csv`.
+  - Kiểm tra lịch trình CLTD trong `train_history.csv`: `cltd_q_min` giảm đều từ **`98` (Epoch 1) → `89` (Epoch 10) → `77` (Best Epoch 21) → `75` (Epoch 30)** — đã khắc phục triệt để lỗi `T_CLTD = 2048` (`q_min` kẹt `≥ 94`) của bản notebook lịch sử.
+  - Kiểm tra Val–Test gap: Best Epoch **21/30** đạt `Val F1 = 0.7124` (`Val IoU = 0.5532`), Test đạt `Test F1 = 0.6835` (`Test IoU = 0.5192`), chênh `+0.0288` ở mức hợp lý.
+  - Smoke test & adapter độc lập ([src/doctamper/models/dtd/](../src/doctamper/models/dtd/)): đạt **PASS 7/7** model smoke test và **PASS 6/6** app smoke test (re-encode PNG → JPEG QF=100, sliding window 512/stride 384 trên lưới 8×8).
 
-### 2.3. Các lỗi kỹ thuật phát hiện qua audit code
-1. **Lỗi nghiêm trọng ở lịch trình CLTD (`T_CLTD = 2048` quá lớn + DataLoader workers):**
-   - Trong Cell 16, cận dưới nén JPEG được cập nhật bằng `cltd_q_min = max(75, int(100 - global_step / 2048))`.
-   - Tổng số bước cả 30 epochs chỉ là $30 \times 371 = 11.130$ steps $\Rightarrow 100 - 11130/2048 = 94.57 \rightarrow \mathbf{94}$.
-   - **Hệ quả:** Suốt 30 epochs, `cltd_q_min` **chưa bao giờ giảm xuống dưới 94** (để chạm `75` cần $25 \times 2048 = 51.200$ steps, gấp 4,6 lần thực tế). Hơn nữa, `DataLoader(num_workers=2)` fork tiến trình con theo từng epoch nên cập nhật thuộc tính `train_ds.cltd_q_min` trong vòng lặp batch không truyền tức thời sang worker. Model thực tế **chưa được huấn luyện với nén mạnh `QF=75–90`**.
-2. **Thiếu baseline Pretrained cho Robustness:** Bảng 9.2 chỉ chạy trên checkpoint fine-tuned, chưa đánh giá pretrained gốc dưới cùng điều kiện nén → chưa đủ cơ sở khẳng định fine-tuning làm *tăng* độ bền vững nén.
-3. **Thiếu khóa tái lập & audit leakage bằng hash:** Notebook lịch sử chưa cố định `seed`, chưa pin `upstream_commit`, và mới kiểm tra trùng tên file (chưa check SHA-256 cross-split). Các lỗ hổng này đã được khắc phục bằng bộ công cụ chuẩn hóa trong [src/doctamper/eval/](../src/doctamper/eval/).
-4. **Cảnh báo nhỏ:** Cell 18 có ngoại lệ `AssertionError: can only test a child process` lúc dọn dẹp `_MultiProcessingDataLoaderIter` (không ảnh hưởng kết quả số liệu), và có chạy thử nghiệm trên `originals` (trong protocol chính thức [docs/experiment_protocol.md](experiment_protocol.md), `originals` chỉ dùng cho con người đối chiếu trực quan).
+### 2.3. Các điểm nhỏ cần đồng bộ cho vòng tổng hợp 5 mô hình
+1. **`test_per_sample_iou.csv` chưa có cột `tn`** (vẫn dùng schema cũ kèm `inference_time_ms`), nên script `verify_run.py` báo thiếu cột `tn` dù toàn bộ tổng `TP/FP/FN` đã kiểm chứng khớp tuyệt đối.
+2. **Thiếu baseline Pretrained ở bảng `robustness_jpeg.csv`:** Hiện chỉ chạy robustness cho fine-tuned; cần chạy bổ sung pretrained trên cùng bộ JPEG (`dir_sha256` đã khóa) nếu muốn tuyên bố fine-tuning cải thiện độ bền vững nén so với pretrained.
+3. **Precision khi benchmark latency:** `inference_benchmark.csv` đo ở **`AMP FP16`** trên T4 (`E2E mean = 93,66 ms`, `P95 = 102,59 ms`, `Peak VRAM = 1.944 MB`). Khi so sánh 5 mô hình ở Bước 9/11 theo [docs/experiment_protocol.md](experiment_protocol.md), cần chạy benchmark chung ở **`FP32`**.
+4. **Chính sách ảnh sạch (`originals`):** Run này có xuất bổ sung `fpr_originals.csv` và `image_level_*` theo bản protocol trước; theo chuẩn đã chốt của nhóm, các bảng chính trong báo cáo chỉ dùng tập `tampered`, còn `originals` dành cho đối chiếu trực quan.
 
 ---
 
@@ -68,47 +67,49 @@
 | **FCD** | 0.8278 | 0.8047 | 0.7850 | 0.7497 | 0.0782 | 90.56% |
 | **SCD** | 0.7806 | 0.7474 | 0.7161 | 0.6919 | 0.0887 | 88.64% |
 
-Trên DocTamper gốc, DTD giữ được **88,6%–92,7% IoU** khi nén xuống `Q75` nhờ được train đầy đủ với CLTD từ `Q100 → Q75`.
-
-### 3.2. DTD Fine-tuned trên Vietnam V02 (`DTD_VN_Colab_Pipeline.ipynb`, Bảng 9.2)
-| JPEG Quality | IoU | Precision | Recall | F1-score | F1_drop | F1_retention |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Original** | 0.5285 | 0.8113 | 0.6026 | 0.6915 | 0.0000 | 100.00% |
-| **QF=90** | 0.4283 | 0.7927 | 0.4824 | 0.5998 | 0.0917 | 86.74% |
-| **QF=80** | 0.3396 | 0.7816 | 0.3752 | 0.5070 | 0.1845 | 73.32% |
-| **QF=75** | 0.3545 | 0.7953 | 0.3900 | 0.5234 | 0.1681 | 75.69% |
+### 3.2. DTD Fine-tuned trên Vietnam V02 (`run_01_dtd_cltd_weighted`, `T_CLTD = 350`)
+| JPEG Quality | IoU | Precision | Recall | F1-score | F1_drop | F1_retention | So với bản cũ (`T_CLTD=2048`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Original** | 0.5192 | 0.8062 | 0.5933 | 0.6835 | 0.0000 | 100.00% | -0.0080 (0.6915) |
+| **QF=90** | 0.4808 | 0.7824 | 0.5550 | **0.6493** | 0.0342 | **95.00%** | **+0.0495** (0.5998 / 86.74%) |
+| **QF=80** | 0.3985 | 0.7719 | 0.4517 | **0.5699** | 0.1136 | **83.38%** | **+0.0629** (0.5070 / 73.32%) |
+| **QF=75** | 0.3871 | 0.7726 | 0.4368 | **0.5581** | 0.1254 | **81.65%** | **+0.0347** (0.5234 / 75.69%) |
 
 **Nhận xét chính:**
-1. **Suy giảm mạnh hơn đáng kể so với paper gốc:** Tại `QF=80`, `F1` giảm `-0.1845` (chỉ giữ **73,32%**), nguyên nhân trực tiếp từ **lỗi `T_CLTD = 2048`** ở Mục 2.3 khiến model fine-tune chỉ thấy ảnh nén `QF ≥ 94`, làm suy yếu khả năng chịu nén mạnh vốn có của pretrained gốc.
-2. **Cơ chế suy giảm lệch hoàn toàn về Recall:** Khi nén từ `Original` xuống `QF=80`, **Precision gần như bất biến** (`0.8113 → 0.7816`, chỉ giảm `0.0297`) trong khi **Recall tụt mạnh** (`0.6026 → 0.3752`, giảm `0.2274`). Tức là nén JPEG xóa nhòa dấu vết tần số cao DCT khiến model **bỏ sót vùng giả mạo (tăng FN)** thay vì dự đoán sai nền (không tăng FP).
-3. **Hiện tượng `QF=75` nhỉnh hơn `QF=80` (`+0.0164` F1):** Do hiệu ứng lượng tử hóa kép (re-quantization alignment) giữa Q-table của ảnh gốc trong dataset và mức `QF=75` (cũng là cận dưới của tập pretraining DTD gốc).
+1. **Hiệu quả rõ rệt của việc sửa lịch trình CLTD (`T_CLTD = 350`):** Dù F1 trên `Original` giảm nhẹ `-0.0080`, hiệu năng trên ảnh nén tăng vọt trên mọi mức: **`+0.0495` ở QF=90** (giữ tới **95,00%** F1), **`+0.0629` ở QF=80** (giữ **83,38%**), và **`+0.0347` ở QF=75** (giữ **81,65%**). Đường suy giảm trở nên **đơn điệu hoàn toàn**, xác nhận trực tiếp nguyên nhân suy giảm ở bản chạy lịch sử.
+2. **Cơ chế suy giảm vẫn lệch mạnh về Recall:** Từ `Original` xuống `QF=75`, **Precision chỉ giảm nhẹ `-0.0335`** (`0.8062 → 0.7726`), trong khi **Recall giảm `-0.1565`** (`0.5933 → 0.4368`). Nén JPEG mạnh làm mờ dấu vết DCT cục bộ khiến model bỏ sót vùng giả mạo (tăng FN) thay vì báo nhầm nền.
 
 ---
 
-## 4. Phân tích lỗi (Error & Failure Analysis)
+## 4. Phân tích lỗi định lượng & định tính (Error Analysis — 815 ảnh test)
 
-### 4.1. Hiệu năng theo từng kiểu giả mạo (815 ảnh test tiếng Việt)
-| Category | Zero-shot IoU | Zero-shot P / R | Zero-shot F1 | Fine-tuned IoU | Fine-tuned P / R | Fine-tuned F1 | Delta F1 |
-| --- | ---: | --- | ---: | ---: | --- | ---: | ---: |
-| **All** | 0.2422 | 0.8179 / 0.2560 | 0.3900 | **0.5285** | 0.8113 / 0.6026 | **0.6915** | **+0.3015** |
-| **Generation** | 0.1951 | 0.7889 / 0.2058 | 0.3265 | **0.7335** | 0.8189 / 0.8756 | **0.8463** | **+0.5198** |
-| **Splicing** | 0.3185 | 0.8067 / 0.3448 | 0.4831 | **0.4306** | 0.8066 / 0.4802 | **0.6020** | **+0.1189** |
-| **CopyMove** | 0.2355 | 0.8719 / 0.2439 | 0.3812 | **0.3059** | 0.7905 / 0.3329 | **0.4685** | **+0.0873** |
+### 4.1. Hiệu năng theo 3 kiểu giả mạo (Zero-shot → Fine-tuned `run_01_dtd_cltd_weighted`)
+| Category | n | Zero-shot IoU | Zero-shot F1 | Fine-tuned IoU | Fine-tuned P / R | Fine-tuned F1 | Delta F1 | Tỷ lệ mẫu cải thiện (vs ZS) |
+| --- | ---: | ---: | ---: | ---: | --- | ---: | ---: | ---: |
+| **All** | 815 | 0.2422 | 0.3900 | **0.5192** | 0.8062 / 0.5933 | **0.6835** | **+0.2935** | 58.0% (473/815) |
+| **Generation** | 275 | 0.1950 | 0.3264 | **0.7101** | 0.7999 / 0.8634 | **0.8305** | **+0.5040** | **89.5%** (246/275) |
+| **Splicing** | 270 | 0.3185 | 0.4832 | **0.4258** | 0.8005 / 0.4763 | **0.5972** | **+0.1141** | 50.4% (136/270) |
+| **CopyMove** | 270 | 0.2355 | 0.3812 | **0.3039** | 0.8388 / 0.3227 | **0.4661** | **+0.0849** | 33.7% (91/270) |
 
-### 4.2. Phân loại nguyên nhân lỗi cốt lõi
-1. **Lỗi thống trị là False Negative (bỏ sót), không phải False Positive:**
-   - Ở cả Zero-shot lẫn Fine-tuned, Precision trên tất cả các lớp đều giữ mức cao (`0.79–0.87`), nhưng Recall ở `CopyMove` chỉ đạt `0.3329` và `Splicing` chỉ đạt `0.4802`.
-2. **Tại sao `Generation` vượt trội (`F1 = 0.8463`) trong khi `CopyMove` là nút thắt lớn nhất (`F1 = 0.4685`)?**
-   - **Generation:** Vùng chữ sinh mới tạo ra khác biệt rõ về kết cấu nền, sắc độ biên và phổ DCT cục bộ → nhánh VPH + FPH của DTD dễ phát hiện (`R = 0.8756`).
-   - **CopyMove:** Vùng dán lấy từ **chính tài liệu gốc** nên đồng nhất về font, màu giấy, độ nhiễu và bảng lượng tử JPEG. DTD không có nhánh tự so khớp tương đồng nội ảnh (self-correlation) nên dễ bỏ sót các vùng copy-move sạch biên.
-   - **Splicing (`F1 = 0.6020`):** Có dấu vết khác nguồn ảnh nên dễ hơn CopyMove, nhưng tập train chỉ có **579 mẫu Splicing** (ít hơn một nửa so với Generation `1.227` và CopyMove `1.167`). Dù đã dùng `WeightedRandomSampler`, độ đa dạng mẫu nguồn vẫn thấp hơn nên Recall dừng ở `0.4802`.
-3. **Lệch định dạng nhãn (Annotation Shift — Stroke vs. Rectangle ROI):**
-   - Pretrained DTD gốc học khoanh sát từng nét chữ, còn Vietnam V02 gắn nhãn **Rectangle ROI Mask** (bao cả khoảng trắng giữa các nét chữ). Ở Zero-shot, model khoanh đúng chữ nên `Precision = 0.8179` rất cao, nhưng bỏ qua phần nền trắng bên trong khung chữ nhật khiến `Recall` tụt còn `0.2560`. Fine-tuning giúp model học mở rộng vùng dự đoán ra khung ROI (`Recall: 0.2560 → 0.6026`), nhưng vẫn bỏ sót đáng kể trên các vùng nhỏ của CopyMove/Splicing.
-4. **Dao động quá trình huấn luyện:**
-   - Log 30 epoch cho thấy `Val F1` dao động mạnh giữa các epoch liền kề (vd: Epoch 3 `0.6649` → Epoch 4 `0.5258`; Epoch 15 `0.6876` → Epoch 16 `0.6033`; đỉnh Epoch 27 `0.7016` rồi giảm về `0.6741` ở Epoch 30). Nguyên nhân do `BATCH_SIZE = 8` nhỏ kết hợp `LovaszLoss` nhạy theo batch và `LR_INIT = 1e-4` hơi lớn khi fine-tune toàn bộ mạng.
+### 4.2. Phân bố lỗi theo từng kiểu giả mạo (từ `test_per_sample_iou.csv`)
+| Category | Mean IoU | Median IoU | `IoU = 0` (Complete FN) | `IoU < 0.2` | `IoU ≥ 0.5` | `IoU ≥ 0.8` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **All (815)** | 0.4413 | 0.5466 | 263 / 32.3% (210) | 294 (36.1%) | 420 (51.5%) | 180 (22.1%) |
+| **Generation (275)** | **0.7070** | **0.7752** | 11 / 4.0% (7) | 15 (5.5%) | **233 (84.7%)** | 123 (44.7%) |
+| **Splicing (270)** | 0.3881 | 0.3761 | 91 / 33.7% (63) | 104 (38.5%) | 121 (44.8%) | 34 (12.6%) |
+| **CopyMove (270)** | 0.2238 | **0.0000** | **161 / 59.6% (140)** | 175 (64.8%) | 66 (24.4%) | 23 (8.5%) |
 
-### 4.3. Đề xuất cải tiến trực tiếp
-1. **Sửa lỗi CLTD:** Tính `T_CLTD = int(total_steps / 25)` (với 30 epochs × 371 steps → `T_CLTD ≈ 445` thay vì `2048`) và cập nhật `cltd_q_min` ở đầu mỗi epoch (hoặc qua `multiprocessing.Value`) để đảm bảo model thực sự học đủ dải nén `Q100 → Q75`.
-2. **Đo lại Robustness cho cả Pretrained và Fine-tuned** trên cùng bộ ảnh nén cố định sinh từ `src/doctamper/eval/robustness.py`.
-3. **Giải quyết nút thắt CopyMove / Splicing:** Ở phần mở rộng 5 mô hình (Lý thuyết), đối chiếu DTD với các kiến trúc bổ trợ đặc trưng biên/tần số/tương đồng như CAT-Net, MVSS-Net, PSCC-Net, Swin-UPer trên cùng `eval_suite.py` và kiểm chứng tự động bằng `verify_run.py`.
-4. **Ổn định fine-tuning:** Giảm `LR_INIT` xuống `5e-5`, thêm gradient clipping (`max_norm=1.0`), cố định `seed = 42`.
+### 4.3. Phân tích lỗi theo kích thước vùng giả mạo (`gt_area_pct`)
+| Diện tích vùng sửa (`gt_area_pct`) | Số mẫu (`n`) | Micro P | Micro R | Micro F1 | Mean IoU | Tỷ lệ `IoU = 0` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`< 0.5%`** (vùng rất nhỏ) | 262 | 0.7122 | 0.4006 | 0.5128 | 0.3367 | **46.9%** (123/262) |
+| **`0.5% – 1.5%`** (nhỏ–vừa) | 458 | 0.7661 | 0.5571 | 0.6451 | 0.4497 | 29.5% (135/458) |
+| **`1.5% – 5.0%`** (lớn) | 91 | 0.8941 | 0.7562 | **0.8194** | 0.6901 | **5.5%** (5/91) |
+| **`≥ 5.0%`** (rất lớn) | 4 | 0.9318 | 0.6677 | 0.7780 | 0.6672 | 0.0% (0/4) |
+
+### 4.4. Nguyên nhân gốc rễ và hướng cải tiến
+1. **Lỗi thống trị tuyệt đối là Complete FN (bỏ sót hoàn toàn), tập trung vào `CopyMove`:** Trong 263 ca `IoU = 0` trên toàn tập test, có tới **210 ca dự đoán trắng hoàn toàn (`pred = 0`)**. Riêng `CopyMove` chiếm **161/263 ca `IoU = 0` (59,6% số ảnh CopyMove, `median IoU = 0.000`)** — vì vùng dán lấy từ chính tài liệu gốc (cùng font, màu nền, nhiễu và Q-table JPEG), trong khi DTD không có nhánh tự so khớp tương đồng nội ảnh (self-correlation).
+2. **Độ nhạy mạnh với kích thước vùng sửa:** Với vùng giả mạo nhỏ `< 0,5%` diện tích ảnh (`n = 262`, thường chỉ vài ký tự/chữ số), tỷ lệ bỏ sót hoàn toàn lên tới **46,9%** (so với chỉ **5,5%** ở vùng `1,5%–5,0%`). Các ca điển hình trong `qualitative_cases.csv` như `test/Splicing/1961_cut_01` (`GT = 0,19%`, `Pred = 0%`) và `test/Generation/1713_409a3198_cut_02` (`GT = 0,51%`, `IoU = 0`) minh họa rõ giới hạn này.
+3. **Splicing bị giới hạn đa dạng mẫu & một phần thoái lui sau fine-tune:** Tập train chỉ có `579` mẫu Splicing (bằng ~1/2 Generation/CopyMove); trên tập test có `20,7%` (`56/270`) mẫu Splicing giảm IoU so với Zero-shot.
+4. **Lệch định dạng nhãn (Stroke vs. Rectangle ROI):** Pretrained DTD gốc khoanh sát nét chữ nên Zero-shot có `Precision = 0.8179` nhưng `Recall = 0.2560`. Fine-tuning khắc phục tốt cho `Generation` (`Recall: 0.2058 → 0.8634`), nhưng chưa đủ tín hiệu cho các vùng nhỏ của `CopyMove`/`Splicing`.
+5. **Hướng cải tiến tiếp theo (Lý thuyết — so sánh 5 mô hình):** Đối chiếu DTD với các kiến trúc bổ trợ đặc trưng biên/tần số/tương đồng (CAT-Net, MVSS-Net, PSCC-Net, Swin-UPer) trên cùng bộ dữ liệu, bổ sung baseline Pretrained cho bảng Robustness, và chạy benchmark latency chung ở `FP32`.
