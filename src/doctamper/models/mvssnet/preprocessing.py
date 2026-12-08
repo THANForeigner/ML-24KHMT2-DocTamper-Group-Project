@@ -5,9 +5,8 @@ from __future__ import annotations
 import io
 from typing import Any, Dict, Tuple
 
-import cv2
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
@@ -48,9 +47,14 @@ def prepare_rgb_tensor(img_rgb: np.ndarray):
 
 def extract_edge_mask(binary_mask: np.ndarray, out_size: Tuple[int, int] = (128, 128)) -> np.ndarray:
     """Derive binary edge supervision target (H/4, W/4) from a binary ROI mask."""
-    mask_u8 = (np.asarray(binary_mask) > 0).astype(np.uint8)
-    kernel = np.ones((3, 3), dtype=np.uint8)
-    edge = cv2.morphologyEx(mask_u8, cv2.MORPH_GRADIENT, kernel)
+    mask_u8 = (np.asarray(binary_mask) > 0).astype(np.uint8) * 255
+    pil_mask = Image.fromarray(mask_u8, mode="L")
+    dilated = np.asarray(pil_mask.filter(ImageFilter.MaxFilter(size=3)), dtype=np.uint8)
+    eroded = np.asarray(pil_mask.filter(ImageFilter.MinFilter(size=3)), dtype=np.uint8)
+    edge = (dilated > eroded).astype(np.uint8) * 255
     if edge.shape != out_size:
-        edge = cv2.resize(edge, (out_size[1], out_size[0]), interpolation=cv2.INTER_NEAREST)
+        edge_pil = Image.fromarray(edge, mode="L").resize(
+            (out_size[1], out_size[0]), resample=Image.Resampling.NEAREST
+        )
+        edge = np.asarray(edge_pil, dtype=np.uint8)
     return (edge > 0).astype(np.float32)
