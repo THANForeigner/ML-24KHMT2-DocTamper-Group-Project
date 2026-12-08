@@ -1,0 +1,18 @@
+# made by 100x verify mutate
+# command: node verify/check-inspection-state.mjs
+# defect: app/frontend/src/state/inspectionState.ts:3 number: 0.1 becomes 1.1
+# exit: 1
+# digest: bb2cef2cf3fd4781
+FAIL  inspection-state-machine. a planted defect made the check fail at app/frontend/src/state/inspectionState.ts:3: number: 0.1 becomes 1.1 (exit 1)
+file://<project>/verify/check-inspection-state.mjs:29
+  if (THRESHOLD_MIN !== 0.1 || THRESHOLD_MAX !== 0.9) throw new Error('THRESHOLD bounds drifted from [0.1, 0.9]');
+                                                            ^
+
+Error: THRESHOLD bounds drifted from [0.1, 0.9]
+    at assertHelperContracts (file://<project>/verify/check-inspection-state.mjs:29:61)
+    at file://<project>/verify/check-inspection-state.mjs:61:1
+    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)
+    at async node:internal/modules/esm/loader:650:26
+    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)
+
+Node.js v26.13.1

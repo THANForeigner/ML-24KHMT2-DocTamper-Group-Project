@@ -1,0 +1,74 @@
+ts	id	event	commit	hash	note	result
+2026-12-04T05:22:15Z	inspection-state-machine	add	877bdba	4acabf3f611699ac	Inspection state machine preserves slider bounds [0.10..0.90]/[0.20..0.85], refuses fabricated results when checkpointReady is false, and marks results stale iff any input differs from submittedSignature	unchecked
+2026-12-04T05:22:16Z	inspection-liveness	add	877bdba	4acabf3f611699ac	From any submitting state with a selected file and checkpointReady true, a non-submitting fresh result matching current inputs is eventually reached under strong fairness	unchecked
+2026-12-04T05:22:16Z	tiling-and-validation	add	877bdba	366b7d65a53d17b8	Every image length in [32..4096] is covered pixel-for-pixel by 512x512 tiles within bounds, invalid uploads fail with HTTP 400 before model loading, and missing weights return honest HTTP 503 with zero fake mask	unchecked
+2026-12-04T05:22:16Z	frontend-backend-seam	add	877bdba	c1aa0f6b13308d81	Frontend TS tiling origins, slider bounds, and 400/503 state transitions match backend Python preprocessing and live FastAPI /api/inspect responses	unchecked
+2026-12-04T05:22:16Z	waived-app-frontend-src-app-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-api-ts	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-components-charts-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-components-icons-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-components-scrollablebox-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-components-sidebar-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-main-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-pages-experimentspage-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-pages-inspectpage-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-pages-overviewpage-tsx	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-app-frontend-src-types-ts	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	waived-src-doctamper-init-py	waive	877bdba		Pure UI presentation, SVG rendering, React wiring, TypeScript types, HTTP fetch glue, or package export; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T05:22:16Z	inspection-state-machine	run	877bdba	4acabf3f611699ac	exit 0, 2.2 s	holds
+2026-12-04T05:22:18Z	inspection-liveness	run	877bdba	4acabf3f611699ac	exit 0, 2.1 s	holds
+2026-12-04T05:22:20Z	tiling-and-validation	run	877bdba	366b7d65a53d17b8	exit 0, 0.5 s	holds
+2026-12-04T05:22:21Z	frontend-backend-seam	run	877bdba	c1aa0f6b13308d81	exit 0, 0.4 s	holds
+2026-12-04T05:23:02Z	tiling-and-validation	amend	877bdba	366b7d65a53d17b8	was {"property":"Every image length in [32..4096] is covered pixel-for-pixel by 512x512 tiles within bounds, invalid uploads fail with HTTP 400 before model loading, and missing weights return honest HTTP 503 with zero fake mask","covers":"src/doctamper/preprocessing.py,src/doctamper/config.py,src/doctamper/model.py,src/doctamper/inference.py,src/doctamper/experiments.py,app/backend/main.py","command":".venv/bin/python verify/check_preprocessing.py","level":"exhaustive"} evidence: Use repo venv python path fallback so temp-copy mutation runs find project dependencies	unchecked
+2026-12-04T05:23:02Z	inspection-state-machine	run	877bdba	4acabf3f611699ac	exit 0, 2.1 s	holds
+2026-12-04T05:23:04Z	inspection-liveness	run	877bdba	4acabf3f611699ac	exit 0, 2.2 s	holds
+2026-12-04T05:23:06Z	tiling-and-validation	run	877bdba	366b7d65a53d17b8	exit 0, 0.5 s	holds
+2026-12-04T05:23:06Z	frontend-backend-seam	run	877bdba	c1aa0f6b13308d81	exit 0, 0.4 s	holds
+2026-12-04T05:23:49Z	inspection-state-machine	mutate	877bdba	4acabf3f611699ac	killed 48, survived 18, invalid 0. 66 planted. Report in verify/mutation/inspection-state-machine.txt	killed 48 of 66
+2026-12-04T05:24:18Z	inspection-liveness	mutate	877bdba	4acabf3f611699ac	killed 32, survived 8, invalid 0. 40 planted of 66 possible, seed 1. Report in verify/mutation/inspection-liveness.txt	killed 32 of 40
+2026-12-04T05:24:21Z	tiling-and-validation	mutate	877bdba	366b7d65a53d17b8	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/tiling-and-validation.txt	killed 5 of 5
+2026-12-04T05:24:29Z	frontend-backend-seam	mutate	877bdba	c1aa0f6b13308d81	killed 12, survived 28, invalid 0. 40 planted of 66 possible, seed 1. Report in verify/mutation/frontend-backend-seam.txt	killed 12 of 40
+2026-12-04T05:25:05Z	inspection-state-machine	run	877bdba	4acabf3f611699ac	exit 0, 2.1 s	holds
+2026-12-04T05:25:07Z	inspection-liveness	run	877bdba	4acabf3f611699ac	exit 0, 2.2 s	holds
+2026-12-04T05:25:09Z	tiling-and-validation	run	877bdba	366b7d65a53d17b8	exit 0, 0.4 s	holds
+2026-12-04T05:25:10Z	frontend-backend-seam	run	877bdba	c1aa0f6b13308d81	exit 0, 0.4 s	holds
+2026-12-04T05:25:43Z	inspection-state-machine	mutate	877bdba	4acabf3f611699ac	killed 59, survived 7, invalid 0. 66 planted. Report in verify/mutation/inspection-state-machine.txt	killed 59 of 66
+2026-12-04T07:21:26Z	waived-app-frontend-src-components-errorboundary-tsx	waive	37c2a67		Pure UI React ErrorBoundary fallback presentation; domain logic lives in inspectionState.ts and src/doctamper/	waived
+2026-12-04T07:21:26Z	inspection-state-machine	run	37c2a67	65efa4c56accb14d	exit 0, 3.2 s	holds
+2026-12-04T07:21:29Z	inspection-liveness	run	37c2a67	65efa4c56accb14d	exit 0, 3.4 s	holds
+2026-12-04T07:21:32Z	tiling-and-validation	run	37c2a67	2c64a36bfc669efb	exit 0, 0.4 s	holds
+2026-12-04T07:21:33Z	frontend-backend-seam	run	37c2a67	568141185a91e2b0	exit 0, 0.4 s	holds
+2026-12-04T07:21:33Z	inspection-state-machine	sync	37c2a67	65efa4c56accb14d	Added pendingSignature, pendingCheckpointReady, and applySubmitAbort to prevent in-flight clear crash and in-flight stale suppression	holds
+2026-12-04T07:21:34Z	inspection-liveness	sync	37c2a67	65efa4c56accb14d	Updated liveness precondition for pendingSignature/pendingCheckpointReady	holds
+2026-12-04T07:21:34Z	tiling-and-validation	sync	37c2a67	2c64a36bfc669efb	Hardened app/backend/main.py with SPA path traversal guard, fast header preflight, SHA-256 verification, threadpool+lock, repo-relative paths, and aligned bounds	holds
+2026-12-04T07:21:34Z	frontend-backend-seam	sync	37c2a67	568141185a91e2b0	Aligned backend slider bounds [0.10..0.90]/[0.20..0.85] with frontend and added live backend bound enforcement checks	holds
+2026-12-04T07:22:05Z	tiling-and-validation	amend	37c2a67	2c64a36bfc669efb	was {"property":"Every image length in [32..4096] is covered pixel-for-pixel by 512x512 tiles within bounds, invalid uploads fail with HTTP 400 before model loading, and missing weights return honest HTTP 503 with zero fake mask","covers":"src/doctamper/preprocessing.py,src/doctamper/config.py,src/doctamper/model.py,src/doctamper/inference.py,src/doctamper/experiments.py,app/backend/main.py","command":".venv/bin/python verify/check_preprocessing.py","level":"exhaustive"} evidence: Use portable .venv/bin/python with python3 fallback instead of hardcoded host path (F13)	unchecked
+2026-12-04T07:22:39Z	tiling-and-validation	mutate	37c2a67	2c64a36bfc669efb	killed 5, survived 0, invalid 0. 5 planted. Report in verify/mutation/tiling-and-validation.txt	killed 5 of 5
+2026-12-04T07:22:39Z	inspection-state-machine	run	37c2a67	65efa4c56accb14d	exit 0, 3.3 s	holds
+2026-12-04T07:22:42Z	inspection-liveness	run	37c2a67	65efa4c56accb14d	exit 0, 3.4 s	holds
+2026-12-04T07:22:46Z	tiling-and-validation	run	37c2a67	2c64a36bfc669efb	exit 0, 0.5 s	holds
+2026-12-04T07:22:46Z	frontend-backend-seam	run	37c2a67	568141185a91e2b0	exit 0, 0.4 s	holds
+2026-12-04T07:39:36Z	inspection-state-machine	run	7db428d	3c99ce5c740cb9a0	exit 0, 6.4 s	holds
+2026-12-04T07:39:42Z	inspection-liveness	run	7db428d	3c99ce5c740cb9a0	exit 0, 6.5 s	holds
+2026-12-04T07:39:48Z	tiling-and-validation	run	7db428d	5080083b3ee39131	exit 0, 0.4 s	holds
+2026-12-04T07:39:49Z	frontend-backend-seam	run	7db428d	317a89297a50f0b7	exit 0, 0.4 s	holds
+2026-12-04T07:39:49Z	inspection-state-machine	sync	7db428d	3c99ce5c740cb9a0	Added applyClientValidationError preserving submitting/pendingSignature during in-flight file rejections (R2 F1)	holds
+2026-12-04T07:39:50Z	inspection-liveness	sync	7db428d	3c99ce5c740cb9a0	Verified liveness holds with clientValidationError action (R2 F1)	holds
+2026-12-04T07:39:50Z	tiling-and-validation	sync	7db428d	5080083b3ee39131	Added null-byte 404 guard, recent_runs_lock, and clean oversized 400 message in app/backend/main.py (R2 F3/F5/F7)	holds
+2026-12-04T07:39:50Z	frontend-backend-seam	sync	7db428d	317a89297a50f0b7	Verified frontend-backend seam holds after R2 fixes	holds
+2026-12-04T07:56:26Z	inspection-state-machine	run	8f2d7d7	3c99ce5c740cb9a0	exit 0, 6.2 s	holds
+2026-12-04T07:56:32Z	inspection-liveness	run	8f2d7d7	3c99ce5c740cb9a0	exit 0, 6.5 s	holds
+2026-12-04T07:56:39Z	tiling-and-validation	run	8f2d7d7	32ed7183cfe57cbc	exit 0, 0.4 s	holds
+2026-12-04T07:56:39Z	frontend-backend-seam	run	8f2d7d7	194ea762a954ad43	exit 0, 0.4 s	holds
+2026-12-04T07:56:40Z	tiling-and-validation	sync	8f2d7d7	32ed7183cfe57cbc	Return HTTP 204 for /favicon.ico in serve_spa (R3 F11)	holds
+2026-12-04T07:56:40Z	frontend-backend-seam	sync	8f2d7d7	194ea762a954ad43	Verified seam after R3 UI/UX fixes	holds
+2026-12-04T08:24:02Z	inspection-state-machine	run	bc97d6f	3c99ce5c740cb9a0	exit 0, 6.6 s	holds
+2026-12-04T08:24:08Z	inspection-liveness	run	bc97d6f	3c99ce5c740cb9a0	exit 0, 6.7 s	holds
+2026-12-04T08:24:15Z	tiling-and-validation	run	bc97d6f	96caf7286d2c0a31	exit 0, 0.5 s	holds
+2026-12-04T08:24:16Z	frontend-backend-seam	run	bc97d6f	ca821d30775d0c2e	exit 0, 0.5 s	holds
+2026-12-04T08:24:16Z	tiling-and-validation	sync	bc97d6f	96caf7286d2c0a31	Added readable 503 page when frontend dist is missing (R5 F4)	holds
+2026-12-04T08:24:16Z	frontend-backend-seam	sync	bc97d6f	ca821d30775d0c2e	Seam unchanged after R5 F4 fallback route	holds
+2026-12-04T09:56:43Z	tiling-and-validation	run	1b9fbdd	908a938915229787	exit 0, 1.8 s	holds
+2026-12-04T09:56:45Z	tiling-and-validation	sync	1b9fbdd	908a938915229787	reviewed 1b9fbdd: missing-build 503 catch-all only affects non-API GET routes when frontend dist is absent; tiling/validation/API checks still pass	holds
+2026-12-04T09:56:45Z	frontend-backend-seam	run	1b9fbdd	9d7745f958b55cab	exit 0, 1.3 s	holds
+2026-12-04T09:56:47Z	frontend-backend-seam	sync	1b9fbdd	9d7745f958b55cab	reviewed 1b9fbdd: missing-build 503 catch-all preserves /api/* 404 and /api/health 200; cross-language seam checks still pass	holds

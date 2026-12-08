@@ -1,0 +1,92 @@
+$ node verify/check-inspection-state.mjs
+mutate inspection-state-machine
+files app/frontend/src/state/inspectionState.ts
+planted 66 edits, every one this command can make here.
+killed    59. The check failed on a planted defect.
+survived  7. The check passed with the defect in place.
+invalid   0. The edit left code that does not parse, so it was not run.
+score     59 of 66 caught of the defects that ran, 89.4%.
+
+survivors. Each is a defect the check did not notice.
+  app/frontend/src/state/inspectionState.ts:52  operand: delete !state.result ||
+  app/frontend/src/state/inspectionState.ts:52  operand: delete || !state.submittedSignature
+  app/frontend/src/state/inspectionState.ts:52  logic: || becomes &&
+  app/frontend/src/state/inspectionState.ts:57  compare: > becomes >=
+  app/frontend/src/state/inspectionState.ts:58  compare: > becomes >=
+  app/frontend/src/state/inspectionState.ts:185  compare: <= becomes <
+  app/frontend/src/state/inspectionState.ts:187  compare: <= becomes <
+
+next. Read each survivor: is it a gap in the check, or an edit that changes nothing? For a gap, add a case that fails with that defect in, then run this again. --min <percent> makes a lower score exit 1.
+
+What this cannot show. A survivor is a defect the check did not notice, or an edit that changes nothing a person could see (an equivalent defect). Only a reader can tell which.
+A count is about the defects planted and says nothing about the ones that were not.
+Edits are single and come from a fixed list, so a defect that needs two is not measured.
+The automatic edits read JavaScript and TypeScript. --edits takes a list of edits for any other language.
+
+every defect
+  killed    app/frontend/src/state/inspectionState.ts:3  number: 0.1 becomes 1.1. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:4  number: 0.9 becomes 1.9. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:5  number: 0.2 becomes 1.2. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:6  number: 0.85 becomes 1.85. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:29  condition: Number.isNaN(value) becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:29  condition: Number.isNaN(value) becomes false. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:30  arithmetic: * becomes /. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:30  number: 100 becomes 101. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:30  arithmetic: / becomes *. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:30  number: 100 becomes 101. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:40  number: 0.5 becomes 1.5. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:41  number: 0.55 becomes 1.55. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:43  boolean: false becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:52  condition: !state.result || !state.submittedSignature becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:52  condition: !state.result || !state.submittedSignature becomes false. exit 1
+  survived  app/frontend/src/state/inspectionState.ts:52  operand: delete !state.result ||
+  survived  app/frontend/src/state/inspectionState.ts:52  operand: delete || !state.submittedSignature
+  survived  app/frontend/src/state/inspectionState.ts:52  logic: || becomes &&
+  killed    app/frontend/src/state/inspectionState.ts:52  boolean: false becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:55  compare: !== becomes ===. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:55  logic: || becomes &&. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:56  compare: !== becomes ===. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:56  logic: || becomes &&. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:57  arithmetic: - becomes +. exit 1
+  survived  app/frontend/src/state/inspectionState.ts:57  compare: > becomes >=
+  killed    app/frontend/src/state/inspectionState.ts:57  logic: || becomes &&. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:58  arithmetic: - becomes +. exit 1
+  survived  app/frontend/src/state/inspectionState.ts:58  compare: > becomes >=
+  killed    app/frontend/src/state/inspectionState.ts:63  compare: !== becomes ===. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:63  logic: && becomes ||. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:113  condition: !canSubmitInspection(state) becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:113  condition: !canSubmitInspection(state) becomes false. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:114  throw: delete throw new Error("Cannot submit without a selected file or while already submitting.");. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:118  boolean: true becomes false. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:128  condition: !state.submitting becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:128  condition: !state.submitting becomes false. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:129  throw: delete throw new Error("Cannot resolve success when not submitting.");. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:131  condition: !state.checkpointReady becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:131  condition: !state.checkpointReady becomes false. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:132  throw: delete throw new Error("Refused fabricated result: checkpoint is not ready.");. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:134  condition: state.fileKey === null becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:134  condition: state.fileKey === null becomes false. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:134  compare: === becomes !==. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:135  throw: delete throw new Error("Cannot resolve success without a selected file.");. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:139  boolean: false becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:157  condition: !state.submitting becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:157  condition: !state.submitting becomes false. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:158  throw: delete throw new Error("Cannot resolve not-ready when not submitting.");. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:162  boolean: false becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:174  boolean: false becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:182  number: 512 becomes 513. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:183  number: 384 becomes 385. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:185  condition: length <= tileSize becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:185  condition: length <= tileSize becomes false. exit 1
+  survived  app/frontend/src/state/inspectionState.ts:185  compare: <= becomes <
+  killed    app/frontend/src/state/inspectionState.ts:185  number: 0 becomes 1. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:187  number: 0 becomes 1. exit 1
+  survived  app/frontend/src/state/inspectionState.ts:187  compare: <= becomes <
+  killed    app/frontend/src/state/inspectionState.ts:187  arithmetic: - becomes +. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:190  condition: origins[origins.length - 1] !== length - tileSize becomes true. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:190  condition: origins[origins.length - 1] !== length - tileSize becomes false. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:190  arithmetic: - becomes +. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:190  number: 1 becomes 0. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:190  compare: !== becomes ===. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:190  arithmetic: - becomes +. exit 1
+  killed    app/frontend/src/state/inspectionState.ts:191  arithmetic: - becomes +. exit 1

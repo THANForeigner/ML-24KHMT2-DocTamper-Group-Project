@@ -3,20 +3,49 @@
 HCMUS, Introduction to Machine Learning, 24KHMT2 group project.
 
 The project reproduces DTD evaluation on DocTamper, fine-tunes and evaluates
-DTD on Vietnamese documents, and plans a document-forgery detection website.
-The website is not implemented yet.
+DTD on Vietnamese documents, and provides a React + FastAPI document-forgery
+inspection website backed by shared inference code in `src/doctamper/`.
 
 ## Repository layout
 
 ```text
 notebooks/    Colab notebooks, including saved experiment outputs
-app/          Website implementation and setup instructions (planned)
+src/doctamper/ Shared DTD preprocessing, checkpoint loader, inference, and metrics
+app/          React (Vite) + FastAPI inspection website and Vietnamese user guide (app/README.md)
+scripts/      Helper script to auto-download and SHA-256-verify DTD checkpoints
+Dockerfile    Multi-stage Docker setup (+ docker-compose.yml, docker-entrypoint.sh)
+tests/        Automated tests for preprocessing, diagnostics, and FastAPI endpoints
 data/         Dataset documentation and fixed split manifest (when available)
 checkpoints/  Model download links and provenance; weights stay outside Git
 results/      Small experiment artifacts organized by experiment and run
 docs/         Paper, code, and evaluation protocol documentation
 report/       IEEE report sources, figures, and final submission references
 ```
+
+## Run the web app
+
+### Option 1: Docker Compose (Recommended — zero manual setup)
+
+Automatically builds the React frontend, installs Python 3.13 + PyTorch/DTD dependencies, clones `external/DocTamper` at the pinned commit, downloads and SHA-256-verifies all 4 required weight files into `./checkpoints/`, and serves the app at `http://127.0.0.1:8000`:
+
+```bash
+docker compose up --build
+```
+
+### Option 2: Local installation (without Docker)
+
+Build the React frontend and serve the application locally via FastAPI (see [app/README.md](app/README.md) for the complete Vietnamese user guide, GPU Docker options, development proxy mode, and manual DTD weight setup):
+
+```bash
+uv venv --python 3.13 .venv && source .venv/bin/activate
+uv pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+uv pip install -r app/backend/requirements.txt -r app/backend/requirements-ml.txt
+python scripts/download_checkpoints.py
+cd app/frontend && npm install && npm run build && cd ../..
+.venv/bin/uvicorn app.backend.main:app --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000`. Without verified `.pth`/`.pt` weights in `checkpoints/`, `/api/inspect` returns HTTP `503` with exact missing requirements and never fabricates forgery masks.
 
 ## Run the notebooks
 
@@ -39,7 +68,7 @@ Open [recreate_dtd.ipynb](notebooks/recreate_dtd.ipynb).
 
 ### Fine-tune and evaluate on Vietnamese documents
 
-Open [DTD_VN_Colab_Pipeline.ipynb](notebooks/DTD_VN_Colab_Pipeline.ipynb).
+Open [DTD_VN_Colab_Pipeline_Protocol_Compliant.ipynb](notebooks/DTD_VN_Colab_Pipeline_Protocol_Compliant.ipynb) (completed run artifacts are archived in [results/vietnam/dtd/run_01_dtd_cltd_weighted](results/vietnam/dtd/run_01_dtd_cltd_weighted/MODEL_REPORT.md)).
 
 - Defaults to `MyDrive/DTD_VN_Project/` with `data/`, `weights/`,
   `checkpoints/`, and `outputs/` beneath it.
@@ -67,6 +96,31 @@ human visual reference and leakage audits only).
 The reproduction and Vietnamese notebooks use different metric aggregation
 protocols. Document them explicitly; do not compare their scores as equivalent.
 See [documentation](docs/README.md) for the planned experiment protocol.
+
+## Model weights and what the web app shows without them
+
+The repository does not contain model weights. Obtain `vph_imagenet.pt`,
+`swin_imagenet.pt`, `dtd_doctamper.pth` and the completed `run_01_dtd_cltd_weighted`
+checkpoint `best.pth` (SHA-256 `e431e5711eea…`, placed at
+`checkpoints/dtd/run_01_dtd_cltd_weighted/best.pth` or `checkpoints/best.pth`) separately
+(see [checkpoints](checkpoints/README.md)). Without
+them the inspector never produces a mask: `/api/inspect` returns HTTP 503 with
+the exact list of missing requirements, and the Inspect screen shows that
+checklist. Live results appear only after the weights, the pinned upstream
+`qcf-568/DocTamper` checkout and the ML packages in
+`app/backend/requirements-ml.txt` are installed. The end-to-end adapter, stitching and
+rendering path is covered by a test double in `tests/test_doctamper.py`, while the
+official DTD metrics and 11 evaluation/qualitative figures are loaded live from
+`results/vietnam/dtd/run_01_dtd_cltd_weighted/`.
+
+## License and attribution
+
+This repository does not yet include a `LICENSE` file, and the team has not
+chosen one. Until it does, no reuse rights are granted beyond viewing. The DTD
+model code, the DocTamper dataset and the pretrained weights belong to their
+original authors (see References) and stay under their own terms; this project
+reuses the upstream code at the pinned commit and must not be read as
+relicensing it.
 
 ## Team workflow
 
