@@ -6,6 +6,83 @@ The project reproduces DTD evaluation on DocTamper, fine-tunes and evaluates
 DTD on Vietnamese documents, and provides a React + FastAPI document-forgery
 inspection website backed by shared inference code in `src/doctamper/`.
 
+## Project Resources
+
+This section provides the datasets, official model implementation,
+pretrained weights, fine-tuned checkpoints, and demonstration video
+used in this project.
+
+### 1. Datasets
+
+| Dataset | Purpose | Download |
+| --- | --- | --- |
+| DocTamper V1 | Reproduction and evaluation of the original DTD model on TestingSet, FCD, and SCD | [Kaggle](https://www.kaggle.com/datasets/dinmkeljiame/doctamper/data) |
+| Vietnam Document Forgery V02 | Fine-tuning and evaluation on Vietnamese document images | [Kaggle](https://www.kaggle.com/datasets/thaihon39/vietnam-document-forgery-v02) |
+
+The Vietnamese dataset covers three document forgery categories:
+
+- Generation
+- Copy-Move
+- Splicing
+
+Dataset files are stored outside the Git repository due to their size.
+The original train/validation/test splits are preserved to ensure
+consistent experimental evaluation.
+
+For detailed dataset preparation instructions, see
+[data/README.md](data/README.md).
+
+### 2. Original Model and Research Paper
+
+The project is based on the DTD model introduced in the following paper:
+
+**Towards Robust Tampered Text Detection in Document Image:
+New Dataset and New Solution (CVPR 2023)**
+
+| Resource | Link |
+| --- | --- |
+| Original research paper | [CVPR 2023 Paper](https://openaccess.thecvf.com/content/CVPR2023/html/Qu_Towards_Robust_Tampered_Text_Detection_in_Document_Image_New_Dataset_and_CVPR_2023_paper.html) |
+| Official DTD implementation | [GitHub Repository](https://github.com/qcf-568/DocTamper) |
+| Official pretrained checkpoints | [Google Drive](https://drive.google.com/drive/folders/11Ep8PJIrlIveudQaRulDOBENHGqw762a) |
+
+### 3. Fine-tuned Model Checkpoint
+
+The DTD model was fine-tuned on the Vietnamese Document Forgery dataset
+to adapt the original model to Vietnamese document images.
+
+| Resource | Link |
+| --- | --- |
+| Fine-tuned DTD checkpoint | [Google Drive](https://drive.google.com/drive/folders/1wxuAZTnza8bcMsg0fnLguRv0zByup0ne) |
+| Checkpoint preparation instructions | [checkpoints/README.md](checkpoints/README.md) |
+| Experimental results | [Results](results/) |
+
+Model weights are stored externally rather than committed to Git.
+Follow the checkpoint preparation instructions before running
+model inference or launching the web application.
+
+### 4. Project Demonstration
+
+**Selected Direction:** Option 1 – Practical Application
+
+The demonstration video presents the working document forgery
+detection application, its core functionalities, and the improvements
+introduced by the project.
+
+**Video:** [Watch the Project Demonstration on YouTube](https://www.youtube.com/watch?v=c94aewyRUY0)
+
+[![DocTamper Project Demonstration](https://img.youtube.com/vi/c94aewyRUY0/maxresdefault.jpg)](https://www.youtube.com/watch?v=c94aewyRUY0)
+
+*Click the image above to watch the demonstration video.*
+
+### 5. Reproducibility and Attribution
+
+All third-party datasets, model implementations, and pretrained
+checkpoints remain subject to their original usage terms.
+
+The original DTD implementation and the fine-tuned model checkpoints
+are provided separately to distinguish the original authors'
+contributions from the contributions of this project.
+
 ## Repository layout
 
 ```text
