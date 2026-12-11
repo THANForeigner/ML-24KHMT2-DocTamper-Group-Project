@@ -212,7 +212,7 @@ relicensing it.
 - [Assignment](https://drive.google.com/drive/folders/162P4WRJwSS3gGRzcN_GokIJTUNrtXNoW)
 - [Team plan](https://app.notion.com/p/n-Machine-Learning-3f5568257d4680f487fbf80fe2c02ddc)
 - [Official implementation](https://github.com/qcf-568/DocTamper)
-- [Paper: Towards Robust Tampered Text Detection in Document Image: New Dataset and New Solution, CVPR 2023](https://openaccess.thecvf.com/content/CVPR2023/html/Qu_Towards_Robust_Tampered_Text_Detection_in_Document_Image_New_Dataset_and_CVPR_2023_paper.html)
+- [Paper: Towards Robust Tampered Text Detection in Document Image: New Dataset and New Solution, CVPR 2023]([https://openaccess.thecvf.com/content/CVPR2023/html/Qu_Towards_Robust_Tampered_Text_Detection_in_Document_Image_New_Dataset_and_CVPR_2023_paper.html](https://openaccess.thecvf.com/content/CVPR2023/papers/Qu_Towards_Robust_Tampered_Text_Detection_in_Document_Image_New_Dataset_CVPR_2023_paper.pdf?fbclid=IwY2xjawVKoGZleHRuA2FlbQIxMQBwZG9mA3NydGMGYXBwX2lkATAAAR5S0aa--8_Vf4V83liKTO2zjmM3b_zDUIr2vxt0cbNsNWx2opDtDXhY_N8Uuw_aem_jWl2s1yHYR3EBMFmW89zfw))
 - [DocTamper dataset](https://www.kaggle.com/datasets/dinmkeljiame/doctamper/data)
 - [Vietnamese dataset](https://www.kaggle.com/datasets/thaihon39/vietnam-document-forgery-v02)
 
